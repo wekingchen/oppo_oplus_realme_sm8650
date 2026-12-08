@@ -86,6 +86,8 @@ test "$(cat "$REPORT/kernelrelease.txt")" = "6.1.157-android14-11-o-g00d81d97d75
 python3 "$ROOT/wekingchen/audit_abi.py" "$REPORT"
 regression_status=0
 python3 "$ROOT/wekingchen/audit_regression.py" "$REPORT" || regression_status=$?
+layout_status=0
+python3 "$ROOT/wekingchen/audit_layout.py" "$REPORT" || layout_status=$?
 printf '%s\n' "common=$COMMON" "vendor=$VENDOR" "upstream=$UPSTREAM" "links=$LINKS" "repository_commit=$(git -C "$ROOT" rev-parse HEAD)" "root=none" "status=diagnostic-not-validated" > "$REPORT/provenance.txt"
-(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json > SHA256SUMS)
-exit "$regression_status"
+(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json abi-layout.json > SHA256SUMS)
+if (( regression_status || layout_status )); then exit 1; fi

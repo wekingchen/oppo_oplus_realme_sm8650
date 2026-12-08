@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exact-match source transformations for PR #85 and SYSVIPC slots 6/7/8.
+"""Exact-match PR #85, PJX110 SCX slot 3 and SYSVIPC slots 6/7/8.
 Run only in a disposable kernel source directory.
 """
 from pathlib import Path
@@ -23,8 +23,8 @@ replace("include/linux/sched.h", """\tANDROID_KABI_USE(1, unsigned int saved_sta
 #endif""", """\tANDROID_KABI_USE(1, unsigned int saved_state);
 \tANDROID_KABI_USE(2, struct task_dma_buf_info *dmabuf_info);
 #ifdef CONFIG_SLIM_SCHED
-\tANDROID_KABI_USE(3, unsigned long sched_prop);
-\tANDROID_KABI_USE(4, struct sched_ext_entity *scx);
+\tANDROID_KABI_USE(3, struct sched_ext_entity *scx);
+\tANDROID_KABI_USE(4, unsigned long sched_prop);
 #else
 \tANDROID_KABI_RESERVE(3);
 \tANDROID_KABI_RESERVE(4);
