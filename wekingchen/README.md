@@ -25,3 +25,12 @@ adb shell cat /proc/modules
 - https://github.com/cctv18/oppo_oplus_realme_sm8650/pull/85 @ 84338c35b25d6d4c639d0343f3b6d84a1e20a9a5
 - https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/zh-CN/Kernel-Configuration.md
 - 固定依赖见 build.sh。首次构建尚未验证；所有产物均为诊断用途。
+
+## 构建加速与缓存
+- Ubuntu 24.04 的 apt 依赖清单独立于内核配置：ci/apt-packages.txt。与此前八个直接依赖完全一致。
+- Actions 按 runner OS/架构、Ubuntu 版本、依赖清单哈希和 UTC 周恢复/保存 .deb 缓存，跨周可回退同依赖清单的旧缓存。缓存不包含 dpkg 数据库、系统目录或构建产物。
+- 每次仍更新有签名的 apt 索引，由 apt 检验包版本和校验和；仅下载缺失/过期包。缓存异常不放宽签名或完整性检查。
+- 默认镜像下载超过 180 秒或失败，若匹配 EC2 区域镜像，则仅在临时 runner 的 ubuntu.sources 切换至 Ubuntu 官方 archive.ubuntu.com（保持签名与 suite 配置），刷新索引，最多再尝试两次各 240 秒。索引请求最长 120 秒。dpkg 安装本身不设强制终止超时。
+- 日志单独记录 APT_INDEX_SECONDS、APT_DOWNLOAD_SECONDS、APT_INSTALL_SECONDS。缓存写入在依赖安装后、内核编译前，后续编译失败不会导致已保存的依赖缓存丢失。
+- GitHub 缓存键不可变；同周精确命中若软件源版本变化，apt 仍重新下载所需新包，下一周期刷新缓存。首次需要冷启动；实际节约时间以热缓存构建日志为准。
+- 暂不缓存约 1.2GB 工具链压缩包或内核输出目录，也不引入 ccache：前两轮主要瓶颈在 apt，先测量实际收益，避免占用过多缓存或干扰 ABI 对照基线。

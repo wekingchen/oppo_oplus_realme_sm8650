@@ -29,14 +29,32 @@ jobs:
           test "$(git rev-parse origin/main)" = "$(git rev-parse FETCH_HEAD)"
           python3 wekingchen/check-isolation.py origin/main HEAD
           bash -n wekingchen/build.sh
+          bash -n wekingchen/ci/install-deps.sh
           python3 -m py_compile wekingchen/*.py wekingchen/patches/*.py
           python3 -m unittest discover -s wekingchen -p "test_*.py"
-      - name: 安装依赖
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev dwarves gcc-aarch64-linux-gnu unzip
+      - name: 生成依赖缓存周期
+        id: apt-epoch
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - name: 恢复 apt 软件包缓存
+        id: apt-cache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/ace3pro/apt-debs
+          key: ace3pro-apt-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu2404-${{ hashFiles('wekingchen/ci/apt-packages.txt') }}-${{ steps.apt-epoch.outputs.week }}
+          restore-keys: |
+            ace3pro-apt-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu2404-${{ hashFiles('wekingchen/ci/apt-packages.txt') }}-
+      - name: 安装依赖（缓存优先，下载超时回退）
+        run: bash wekingchen/ci/install-deps.sh
+      - name: 保存 apt 软件包缓存
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/ace3pro/apt-debs
+          key: ace3pro-apt-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu2404-${{ hashFiles('wekingchen/ci/apt-packages.txt') }}-${{ steps.apt-epoch.outputs.week }}
       - name: 编译诊断内核
-        run: bash wekingchen/build.sh
+        run: time bash wekingchen/build.sh
       - name: 保存诊断产物（禁止直接刷入）
         uses: actions/upload-artifact@v4
         if: always()
