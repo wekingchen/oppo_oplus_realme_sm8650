@@ -6,7 +6,7 @@
 - PR #85 不整体合入：仅提取与 6.1.157 启动及容器有关的改动；保留来源和固定版本。
 - 禁止为了通过门禁禁用 MODVERSIONS、强制加载厂商模块或跳过必要补丁；不得把编译成功称为真机稳定。
 ## 当前阶段
-已完成基础诊断构建和版本后缀修复（Run 48075935359 / 48081813311）。真机为 PJX110 ColorOS 16，APatch Root；当前候选基线是 Nord 5 SM8635 6.1.157，不是完整 PJX110 官方源码。HMBIRD 16 个已知内建导出缺口尚未解决，禁止交付刷机包。详情见 PJX110-16.0.5.1301.md。
+已完成基础诊断构建和版本后缀修复（Run 48075935359 / 48081813311）。真机为 PJX110 ColorOS 16，APatch Root；当前候选基线是 Nord 5 SM8635 6.1.157，不是完整 PJX110 官方源码。HMBIRD 16 个已知内建导出缺口中 4 个已通过第六轮静态 CRC 检验，剩余 12 个仍需验收，禁止交付刷机包。详情见 PJX110-16.0.5.1301.md。
 ## 真机只读采集
 ```
 adb shell uname -a
@@ -29,7 +29,7 @@ adb shell cat /proc/modules
 - Ubuntu 24.04 的 apt 依赖清单独立于内核配置：ci/apt-packages.txt。与此前八个直接依赖完全一致。
 - Actions 按 runner OS/架构、Ubuntu 版本、依赖清单哈希和 UTC 周恢复/保存 .deb 缓存，跨周可回退同依赖清单的旧缓存。缓存不包含 dpkg 数据库、系统目录或构建产物。
 - 每次仍更新有签名的 apt 索引，由 apt 检验包版本和校验和；仅下载缺失/过期包。缓存异常不放宽签名或完整性检查。
-- 默认镜像下载超过 180 秒或失败，若匹配 EC2 区域镜像，则仅在临时 runner 的 ubuntu.sources 切换至 Ubuntu 官方 archive.ubuntu.com（保持签名与 suite 配置），刷新索引，最多再尝试两次各 240 秒。索引请求最长 120 秒。dpkg 安装本身不设强制终止超时。
+- Ubuntu 24.04 amd64 runner 使用临时独立签名源清单，明确指定 archive.ubuntu.com 的 noble/noble-updates/noble-security，失败切换至 us.archive.ubuntu.com；不读取 runner 的区域 mirror+file 列表或第三方源，不修改系统 sources，不下载翻译索引。每个镜像索引最长 120 秒、包下载最长 180 秒，两者均失败则停止。dpkg 安装不设强制终止超时。现有缓存键不变，每次仍刷新签名索引并使用 apt 原生包校验。
 - 日志单独记录 APT_INDEX_SECONDS、APT_DOWNLOAD_SECONDS、APT_INSTALL_SECONDS。缓存写入在依赖安装后、内核编译前，后续编译失败不会导致已保存的依赖缓存丢失。
 - GitHub 缓存键不可变；同周精确命中若软件源版本变化，apt 仍重新下载所需新包，下一周期刷新缓存。首次需要冷启动；实际节约时间以热缓存构建日志为准。
 - 暂不缓存约 1.2GB 工具链压缩包或内核输出目录，也不引入 ccache：前两轮主要瓶颈在 apt，先测量实际收益，避免占用过多缓存或干扰 ABI 对照基线。
