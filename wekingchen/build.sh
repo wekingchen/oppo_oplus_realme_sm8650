@@ -33,6 +33,7 @@ python3 "$ROOT/wekingchen/patches/prepare-157.py"
 python3 "$ROOT/wekingchen/patches/restore-idle-tick-hook.py" "$PWD"
 python3 "$ROOT/wekingchen/patches/restore-scx-task-hooks.py" "$PWD"
 python3 "$ROOT/wekingchen/patches/restore-scx-state.py" "$PWD"
+python3 "$ROOT/wekingchen/patches/restore-scx-load-proc.py" "$PWD"
 # Fill dangling vendor symlinks as in PR #85; discard only the symlink deletion hunks.
 rm -rf drivers/soc/oplus/oplus_resctrl drivers/soc/oplus/storage kernel/locking/locking_main.h kernel/locking/oplus_locking.c kernel/locking/sa_common_struct.h kernel/oplus_cpu
 fetch "https://github.com/cctv18/android_kernel_common_oneplus_sm8650/commit/$LINKS.patch" "$WORK/links.patch"
@@ -61,7 +62,7 @@ cfg=arch/arm64/configs/gki_defconfig
 # Archive build has no SCM suffix; preserve the observed stock release identity.
 scripts/config --file "$cfg" --set-str LOCALVERSION "-android14-11-o-g00d81d97d759"
 scripts/config --file "$cfg" --disable LOCALVERSION_AUTO
-required=(SYSVIPC POSIX_MQUEUE NAMESPACES PID_NS IPC_NS UTS_NS USER_NS DEVTMPFS NET_NS VETH BRIDGE NETFILTER_XT_MATCH_ADDRTYPE NTSYNC MODVERSIONS)
+required=(SYSVIPC POSIX_MQUEUE NAMESPACES PID_NS IPC_NS UTS_NS USER_NS DEVTMPFS NET_NS VETH BRIDGE NETFILTER_XT_MATCH_ADDRTYPE NTSYNC MODVERSIONS PROC_FS)
 for option in "${required[@]}"; do
   scripts/config --file "$cfg" --enable "$option"
 done

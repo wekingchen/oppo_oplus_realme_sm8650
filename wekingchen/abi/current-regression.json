@@ -1,7 +1,12 @@
 {
-  "reference_run": 48111720357,
-  "reference_commit": "d8f774e41d1bed71bd483a98b29e6217e41610ac",
+  "reference_run": 48115912707,
+  "reference_commit": "7b339cc6da7f4ef4d5b3d01d9d77d7144c58e9b6",
   "reference_count": 15592,
   "reference_sha256": "414462104922b0c7f826cf6e5f5ecea8b62f4339c681b94673295be82ef48c62",
-  "planned_new_exports": []
+  "planned_new_exports": [
+    "hmbird_dir",
+    "__tracepoint_android_vh_hmbird_update_load",
+    "__traceiter_android_vh_hmbird_update_load",
+    "__SCK__tp_func_android_vh_hmbird_update_load"
+  ]
 }

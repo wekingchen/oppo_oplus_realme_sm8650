@@ -23,4 +23,5 @@ done
 python3 wekingchen/patches/restore-idle-tick-hook.py "$tmp"
 python3 wekingchen/patches/restore-scx-task-hooks.py "$tmp"
 python3 wekingchen/patches/restore-scx-state.py "$tmp"
-echo "Quick checks and pinned-source SCX state preflight passed"
+python3 wekingchen/patches/restore-scx-load-proc.py "$tmp"
+echo "Quick checks and pinned-source SCX load/proc preflight passed"
