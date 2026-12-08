@@ -1,18 +1,30 @@
-name: Ace 3 Pro / 6.1.157 诊断构建
+name: Ace 3 Pro / 6.1.157 开发与里程碑构建
 on:
   workflow_dispatch:
+    inputs:
+      build_mode:
+        description: 构建类型（里程碑保留独立运行和产物）
+        type: choice
+        default: development
+        options:
+          - development
+          - milestone
   push:
     branches:
       - dev
       - 'feat/ace3pro-6.1.157-droidspaces'
     paths:
-      - 'wekingchen/**'
+      - 'wekingchen/**.py'
+      - 'wekingchen/**.sh'
+      - 'wekingchen/**.patch'
+      - 'wekingchen/abi/**'
+      - 'wekingchen/ci/apt-packages.txt'
       - '.github/workflows/wekingchen-ace3pro-157.yml'
 permissions:
   contents: read
 concurrency:
-  group: ace3pro-157-${{ github.ref }}
-  cancel-in-progress: false
+  group: ace3pro-build-${{ inputs.build_mode == 'milestone' && format('milestone-{0}', github.run_id) || format('dev-{0}', github.ref) }}
+  cancel-in-progress: ${{ inputs.build_mode != 'milestone' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -22,16 +34,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: 上游文件隔离门禁
-        run: |
-          git fetch --no-tags origin main
-          git fetch --no-tags https://github.com/cctv18/oppo_oplus_realme_sm8650.git main
-          test "$(git rev-parse origin/main)" = "$(git rev-parse FETCH_HEAD)"
-          python3 wekingchen/check-isolation.py origin/main HEAD
-          bash -n wekingchen/build.sh
-          bash -n wekingchen/ci/install-deps.sh
-          python3 -m py_compile wekingchen/*.py wekingchen/patches/*.py
-          python3 -m unittest discover -s wekingchen -p "test_*.py"
+      - name: 快速检查与真实源码补丁预检
+        run: bash wekingchen/ci/check.sh
       - name: 生成依赖缓存周期
         id: apt-epoch
         run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
@@ -62,4 +66,4 @@ jobs:
           name: ace3pro-6.1.157-diagnostic
           path: ace3pro-diagnostic/
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: ${{ inputs.build_mode == 'milestone' && 30 || 7 }}
