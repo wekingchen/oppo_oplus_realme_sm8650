@@ -14,10 +14,11 @@ common="$(sed -nE 's/^COMMON=([0-9a-f]{40})$/\1/p' wekingchen/build.sh)"
 [[ "$common" =~ ^[0-9a-f]{40}$ ]]
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-for rel in include/trace/hooks/sched.h kernel/sched/vendor_hooks.c kernel/time/tick-sched.c; do
+for rel in include/trace/hooks/sched.h kernel/sched/vendor_hooks.c kernel/time/tick-sched.c kernel/sched/ext.c kernel/sched/ext.h; do
   mkdir -p "$tmp/$(dirname "$rel")"
   curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 \
     "https://raw.githubusercontent.com/OnePlusOSS/android_kernel_common_oneplus_sm8635/$common/$rel" -o "$tmp/$rel"
 done
 python3 wekingchen/patches/restore-idle-tick-hook.py "$tmp"
-echo "Quick checks and pinned-source idle-hook preflight passed"
+python3 wekingchen/patches/restore-scx-task-hooks.py "$tmp"
+echo "Quick checks and pinned-source SCX task-hook preflight passed"

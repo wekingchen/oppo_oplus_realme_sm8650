@@ -31,6 +31,7 @@ cd common
 python3 "$ROOT/wekingchen/patches/prepare-157.py"
 # Restore the actual vendor hook; not a stub, and never override its CRC.
 python3 "$ROOT/wekingchen/patches/restore-idle-tick-hook.py" "$PWD"
+python3 "$ROOT/wekingchen/patches/restore-scx-task-hooks.py" "$PWD"
 # Fill dangling vendor symlinks as in PR #85; discard only the symlink deletion hunks.
 rm -rf drivers/soc/oplus/oplus_resctrl drivers/soc/oplus/storage kernel/locking/locking_main.h kernel/locking/oplus_locking.c kernel/locking/sa_common_struct.h kernel/oplus_cpu
 fetch "https://github.com/cctv18/android_kernel_common_oneplus_sm8650/commit/$LINKS.patch" "$WORK/links.patch"
@@ -82,5 +83,8 @@ cp out/arch/arm64/boot/Image "$REPORT/"
 make -s "${make_args[@]}" kernelrelease > "$REPORT/kernelrelease.txt"
 test "$(cat "$REPORT/kernelrelease.txt")" = "6.1.157-android14-11-o-g00d81d97d759"
 python3 "$ROOT/wekingchen/audit_abi.py" "$REPORT"
+regression_status=0
+python3 "$ROOT/wekingchen/audit_regression.py" "$REPORT" || regression_status=$?
 printf '%s\n' "common=$COMMON" "vendor=$VENDOR" "upstream=$UPSTREAM" "links=$LINKS" "repository_commit=$(git -C "$ROOT" rev-parse HEAD)" "root=none" "status=diagnostic-not-validated" > "$REPORT/provenance.txt"
-(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json > SHA256SUMS)
+(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json > SHA256SUMS)
+exit "$regression_status"
