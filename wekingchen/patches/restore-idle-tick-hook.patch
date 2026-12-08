@@ -1,0 +1,44 @@
+Restore the real idle-tick vendor hook from OnePlus SM8650 Android 15.
+Reference: OnePlusOSS/android_kernel_oneplus_sm8650@e39bf7032e38c547d588372a11a5dd55eb714860
+Ported to the pinned Nord 5 6.1.157 baseline. GPL-2.0 kernel code.
+Includes declaration, exported tracepoint and actual call before idle tick stop.
+
+diff --git a/include/trace/hooks/sched.h b/include/trace/hooks/sched.h
+--- a/include/trace/hooks/sched.h
++++ b/include/trace/hooks/sched.h
+@@ -399,7 +399,11 @@
+ DECLARE_HOOK(android_vh_sched_setaffinity_early,
+ 	TP_PROTO(struct task_struct *p, const struct cpumask *new_mask, bool *retval),
+ 	TP_ARGS(p, new_mask, retval));
+ 
++DECLARE_HOOK(android_vh_tick_nohz_idle_stop_tick,
++	TP_PROTO(void *unused),
++	TP_ARGS(unused));
++
+ DECLARE_HOOK(android_vh_account_process_tick_gran,
+ 	TP_PROTO(int user_tick, int *ticks),
+ 	TP_ARGS(user_tick, ticks));
+diff --git a/kernel/sched/vendor_hooks.c b/kernel/sched/vendor_hooks.c
+--- a/kernel/sched/vendor_hooks.c
++++ b/kernel/sched/vendor_hooks.c
+@@ -98,7 +98,8 @@
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_sched_pelt_multiplier);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_map_util_freq);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_rvh_set_cpus_allowed_comm);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_sched_setaffinity_early);
++EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_tick_nohz_idle_stop_tick);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_account_process_tick_gran);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_account_task_time);
+ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_dup_task_struct);
+diff --git a/kernel/time/tick-sched.c b/kernel/time/tick-sched.c
+--- a/kernel/time/tick-sched.c
++++ b/kernel/time/tick-sched.c
+@@ -1151,6 +1151,8 @@
+ void tick_nohz_idle_stop_tick(void)
+ {
++	trace_android_vh_tick_nohz_idle_stop_tick(NULL);
++
+ 	__tick_nohz_idle_stop_tick(this_cpu_ptr(&tick_cpu_sched));
+ }
+ 
+ void tick_nohz_idle_retain_tick(void)
