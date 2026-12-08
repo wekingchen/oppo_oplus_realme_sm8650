@@ -13,6 +13,8 @@ on:
     branches:
       - dev
       - 'feat/ace3pro-6.1.157-droidspaces'
+    tags:
+      - 'ace3pro-milestone-*'
     paths:
       - 'wekingchen/**.py'
       - 'wekingchen/**.sh'
@@ -23,8 +25,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ace3pro-build-${{ inputs.build_mode == 'milestone' && format('milestone-{0}', github.run_id) || format('dev-{0}', github.ref) }}
-  cancel-in-progress: ${{ inputs.build_mode != 'milestone' }}
+  group: ace3pro-build-${{ (github.ref_type == 'tag' || inputs.build_mode == 'milestone') && format('milestone-{0}', github.run_id) || format('dev-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.build_mode != 'milestone' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -66,4 +68,4 @@ jobs:
           name: ace3pro-6.1.157-diagnostic
           path: ace3pro-diagnostic/
           if-no-files-found: warn
-          retention-days: ${{ inputs.build_mode == 'milestone' && 30 || 7 }}
+          retention-days: ${{ (github.ref_type == 'tag' || inputs.build_mode == 'milestone') && 30 || 7 }}
