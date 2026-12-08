@@ -66,12 +66,14 @@ for option in "${required[@]}"; do
 done
 cp out/.config "$REPORT/kernel.config"
 make -j"$(nproc)" "${make_args[@]}" Image
-test -s out/Module.symvers
-if awk '$2 == "test_task_ux" { found=1 } END { exit !found }' out/Module.symvers; then
+symvers=out/vmlinux.symvers
+if [[ ! -s "$symvers" ]]; then symvers=out/Module.symvers; fi
+test -s "$symvers"
+if awk '$2 == "test_task_ux" { found=1 } END { exit !found }' "$symvers"; then
   echo "Conflict: test_task_ux is still exported"; exit 1
 fi
-cp out/Module.symvers "$REPORT/"
+cp "$symvers" "$REPORT/vmlinux.symvers"
 cp out/arch/arm64/boot/Image "$REPORT/"
 make -s "${make_args[@]}" kernelrelease > "$REPORT/kernelrelease.txt"
 printf '%s\n' "common=$COMMON" "vendor=$VENDOR" "upstream=$UPSTREAM" "links=$LINKS" "root=none" "status=diagnostic-not-validated" > "$REPORT/provenance.txt"
-(cd "$REPORT" && sha256sum Image Module.symvers kernel.config > SHA256SUMS)
+(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config > SHA256SUMS)
