@@ -54,6 +54,9 @@ for p in fix_oplus_bsp_midas.patch ntsync_base.patch ntsync_compat_android14-6.1
   patch --batch --forward --fuzz=0 -p1 < "$WORK/$p"
 done
 cfg=arch/arm64/configs/gki_defconfig
+# Archive build has no SCM suffix; preserve the observed stock release identity.
+scripts/config --file "$cfg" --set-str LOCALVERSION "-android14-11-o-g00d81d97d759"
+scripts/config --file "$cfg" --disable LOCALVERSION_AUTO
 required=(SYSVIPC POSIX_MQUEUE NAMESPACES PID_NS IPC_NS UTS_NS USER_NS DEVTMPFS NET_NS VETH BRIDGE NETFILTER_XT_MATCH_ADDRTYPE NTSYNC MODVERSIONS)
 for option in "${required[@]}"; do
   scripts/config --file "$cfg" --enable "$option"
@@ -75,5 +78,7 @@ fi
 cp "$symvers" "$REPORT/vmlinux.symvers"
 cp out/arch/arm64/boot/Image "$REPORT/"
 make -s "${make_args[@]}" kernelrelease > "$REPORT/kernelrelease.txt"
+test "$(cat "$REPORT/kernelrelease.txt")" = "6.1.157-android14-11-o-g00d81d97d759"
+python3 "$ROOT/wekingchen/audit_abi.py" "$REPORT"
 printf '%s\n' "common=$COMMON" "vendor=$VENDOR" "upstream=$UPSTREAM" "links=$LINKS" "root=none" "status=diagnostic-not-validated" > "$REPORT/provenance.txt"
-(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config > SHA256SUMS)
+(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json > SHA256SUMS)

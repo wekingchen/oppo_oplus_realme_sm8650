@@ -30,6 +30,7 @@ jobs:
           python3 wekingchen/check-isolation.py origin/main HEAD
           bash -n wekingchen/build.sh
           python3 -m py_compile wekingchen/*.py wekingchen/patches/*.py
+          python3 -m unittest discover -s wekingchen -p "test_*.py"
       - name: 安装依赖
         run: |
           sudo apt-get update
