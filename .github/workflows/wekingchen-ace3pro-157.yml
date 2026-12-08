@@ -1,0 +1,46 @@
+name: Ace 3 Pro / 6.1.157 诊断构建
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+      - 'feat/ace3pro-6.1.157-droidspaces'
+    paths:
+      - 'wekingchen/**'
+      - '.github/workflows/wekingchen-ace3pro-157.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ace3pro-157-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 上游文件隔离门禁
+        run: |
+          git fetch --no-tags origin main
+          git fetch --no-tags https://github.com/cctv18/oppo_oplus_realme_sm8650.git main
+          test "$(git rev-parse origin/main)" = "$(git rev-parse FETCH_HEAD)"
+          python3 wekingchen/check-isolation.py origin/main HEAD
+          bash -n wekingchen/build.sh
+          python3 -m py_compile wekingchen/*.py wekingchen/patches/*.py
+      - name: 安装依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev dwarves gcc-aarch64-linux-gnu unzip
+      - name: 编译诊断内核
+        run: bash wekingchen/build.sh
+      - name: 保存诊断产物（禁止直接刷入）
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ace3pro-6.1.157-diagnostic
+          path: ace3pro-diagnostic/
+          if-no-files-found: warn
+          retention-days: 7

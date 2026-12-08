@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+trap 'echo "Build failed at line $LINENO" >&2' ERR
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="$(mktemp -d)"
+REPORT="$ROOT/ace3pro-diagnostic"
+mkdir -p "$REPORT"
+trap 'rm -rf "$WORK"' EXIT
+COMMON=b751c2e84e8d66d0b192a5f58855846d0abf4ec4
+VENDOR=a6154599c44fbb1e7fa12f423b814646441bd3d8
+UPSTREAM=63a88230dfd66052ba100e8fa09e53a8e70e3288
+LINKS=1c9edfd50d2a65af215f3caa00eff16df86f93a2
+TOOL=https://github.com/cctv18/oneplus_sm8650_toolchain/releases/download/LLVM-Clang20-r547379
+fetch() { curl --fail --location --retry 3 --silent --show-error "$1" -o "$2"; }
+cd "$WORK"
+fetch "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8635/archive/$COMMON.tar.gz" common.tar.gz
+mkdir common
+tar -xzf common.tar.gz --strip-components=1 -C common
+rm common.tar.gz
+fetch "$TOOL/clang-r547379.zip" clang.zip
+fetch "$TOOL/build-tools.zip" build-tools.zip
+printf '%s\n' '3feb901c74b6e9326dcf9d8d09dd858b075f659d269cfe93acb1a0bf731d6954  clang.zip' 'a9365aabde30c4074ff4aed3697144a626162f20485e32178577f66acf7e13e4  build-tools.zip' | sha256sum -c -
+unzip -q clang.zip -d clang20
+unzip -q build-tools.zip -d build-tools
+rm clang.zip build-tools.zip
+export PATH="$WORK/clang20/bin:$WORK/build-tools/bin:$PATH"
+clang --version
+cd common
+[[ "$(make -s kernelversion)" == 6.1.157 ]]
+# PR #85: exact KABI and duplicate-export fix + rebased SYSVIPC patch.
+python3 "$ROOT/wekingchen/patches/prepare-157.py"
+# Fill dangling vendor symlinks as in PR #85; discard only the symlink deletion hunks.
+rm -rf drivers/soc/oplus/oplus_resctrl drivers/soc/oplus/storage kernel/locking/locking_main.h kernel/locking/oplus_locking.c kernel/locking/sa_common_struct.h kernel/oplus_cpu
+fetch "https://github.com/cctv18/android_kernel_common_oneplus_sm8650/commit/$LINKS.patch" "$WORK/links.patch"
+python3 - "$WORK/links.patch" <<'PY'
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s, n = re.subn(r"diff --git a/[^\n]+\ndeleted file mode 120000\n.*?(?=\ndiff --git |\Z)", "", p.read_text(), flags=re.S)
+if not n:
+    raise SystemExit("expected deleted symlink hunks")
+p.write_text(s)
+PY
+git apply --check "$WORK/links.patch"
+git apply "$WORK/links.patch"
+for rel in sched/sched_assist/sa_common.c sched/sched_assist/sa_common.h sched/sched_assist/sa_ddl.c sched/sched_assist/sa_fair.c sched/sched_assist/sa_oemdata.c sched/sched_assist/sched_assist.c waker_identify/waker_identify.c; do
+  test -f "kernel/oplus_cpu/$rel"
+  fetch "https://raw.githubusercontent.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8635/$VENDOR/vendor/oplus/kernel/cpu/$rel" "kernel/oplus_cpu/$rel"
+done
+# Reuse pinned upstream patches, never silently ignore a failed hunk.
+for p in fix_oplus_bsp_midas.patch ntsync_base.patch ntsync_compat_android14-6.1.patch; do
+  git -C "$ROOT" show "$UPSTREAM:droidspaces_patch/$p" > "$WORK/$p"
+  patch --batch --forward --fuzz=0 -p1 --dry-run < "$WORK/$p"
+  patch --batch --forward --fuzz=0 -p1 < "$WORK/$p"
+done
+cfg=arch/arm64/configs/gki_defconfig
+required=(SYSVIPC POSIX_MQUEUE NAMESPACES PID_NS IPC_NS UTS_NS USER_NS DEVTMPFS NET_NS VETH BRIDGE NETFILTER_XT_MATCH_ADDRTYPE NTSYNC MODVERSIONS)
+for option in "${required[@]}"; do
+  scripts/config --file "$cfg" --enable "$option"
+done
+# Do not change scheduler/resource limit options or weaken MODVERSIONS.
+make_args=(LLVM=1 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O=out)
+make "${make_args[@]}" gki_defconfig
+for option in "${required[@]}"; do
+  grep -qx "CONFIG_$option=y" out/.config || { echo "Missing CONFIG_$option=y"; exit 1; }
+done
+cp out/.config "$REPORT/kernel.config"
+make -j"$(nproc)" "${make_args[@]}" Image
+test -s out/Module.symvers
+if awk '$2 == "test_task_ux" { found=1 } END { exit !found }' out/Module.symvers; then
+  echo "Conflict: test_task_ux is still exported"; exit 1
+fi
+cp out/Module.symvers "$REPORT/"
+cp out/arch/arm64/boot/Image "$REPORT/"
+make -s "${make_args[@]}" kernelrelease > "$REPORT/kernelrelease.txt"
+printf '%s\n' "common=$COMMON" "vendor=$VENDOR" "upstream=$UPSTREAM" "links=$LINKS" "root=none" "status=diagnostic-not-validated" > "$REPORT/provenance.txt"
+(cd "$REPORT" && sha256sum Image Module.symvers kernel.config > SHA256SUMS)
