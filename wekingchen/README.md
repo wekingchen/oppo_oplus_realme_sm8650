@@ -6,7 +6,7 @@
 - PR #85 不整体合入：仅提取与 6.1.157 启动及容器有关的改动；保留来源和固定版本。
 - 禁止为了通过门禁禁用 MODVERSIONS、强制加载厂商模块或跳过必要补丁；不得把编译成功称为真机稳定。
 ## 当前阶段
-已完成基础诊断构建和版本后缀修复（Run 48075935359 / 48081813311）。真机为 PJX110 ColorOS 16，APatch Root；当前候选基线是 Nord 5 SM8635 6.1.157，不是完整 PJX110 官方源码。HMBIRD 16 个已知内建导出缺口中 4 个已通过第六轮静态 CRC 检验，剩余 12 个仍需验收，禁止交付刷机包。详情见 PJX110-16.0.5.1301.md。
+已完成基础诊断构建和版本后缀修复（Run 48075935359 / 48081813311）。真机为 PJX110 ColorOS 16，APatch Root；当前候选基线是 Nord 5 SM8635 6.1.157，不是完整 PJX110 官方源码。HMBIRD 16 个已知内建导出缺口中 10 个已通过第十轮静态 CRC 检验，剩余 6 个仍需验收，禁止交付刷机包。详情见 PJX110-16.0.5.1301.md。
 ## 真机只读采集
 ```
 adb shell uname -a
@@ -41,3 +41,6 @@ adb shell cat /proc/modules
 - 关键 KABI 调整、工具链变更、首次有效接口、候选版本或缓存冷热对照要保留对照；常规修正不必逐轮完整编译。每次构建以技术目标和固定 SHA 为准。
 - 缓存不改变 ABI/CRC 检查。不得删除已用于对照的关键基线；验收后清理无价值临时分支与运行记录，在删除前确认保留的构建产物和日志。不要自动批量删除 Actions 记录。
 - 第四轮 48088849926：apt 冷缓存已保存 28 个包（约 50.8 MB）；索引/下载/安装 7/3/8 秒。idle tick 补丁两个上下文失败。改为严格唯一锚点转换，并在下载工具链前对固定源码预检；待下一轮热缓存和编译验证。旧补丁被替换，不放宽匹配或 CRC。
+
+## 原厂结构证据工具
+`python wekingchen/tools/stock_btf_report.py boot.img --output ace3pro-stock-layout.json`（本地 boot v3/v4 的 raw/gzip 内核，或输入原始 BTF/解压 Image）。不需要第三方库，不上传镜像；输出仅结构类型信息。候选比较：`python wekingchen/tools/stock_btf_report.py Image --compare-stock ace3pro-stock-layout.json --output layout-diff.json`。LZ4 内核需先本地解压。完整结构和调度语义未经验证前禁止真机刷入；当前详见第十一批记录。
