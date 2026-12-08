@@ -21,4 +21,5 @@ for rel in include/trace/hooks/sched.h kernel/sched/vendor_hooks.c kernel/time/t
 done
 python3 wekingchen/patches/restore-idle-tick-hook.py "$tmp"
 python3 wekingchen/patches/restore-scx-task-hooks.py "$tmp"
-echo "Quick checks and pinned-source SCX task-hook preflight passed"
+python3 wekingchen/patches/restore-scx-state.py "$tmp"
+echo "Quick checks and pinned-source SCX state preflight passed"

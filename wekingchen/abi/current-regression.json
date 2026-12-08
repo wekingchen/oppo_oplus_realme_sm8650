@@ -1,0 +1,14 @@
+{
+  "reference_run": 48104181049,
+  "reference_commit": "d8fb5745feaa17bf99a556f3e01a1348071daff7",
+  "reference_count": 15586,
+  "reference_sha256": "37538c4d816c833f5f482e517ef4a649adcb508d0e3ddadaac9cc0a3b09f329c",
+  "planned_new_exports": [
+    "__scx_ops_enabled",
+    "non_ext_task",
+    "ext_module_loaded",
+    "__tracepoint_android_vh_hmbird_update_load_enable",
+    "__traceiter_android_vh_hmbird_update_load_enable",
+    "__SCK__tp_func_android_vh_hmbird_update_load_enable"
+  ]
+}

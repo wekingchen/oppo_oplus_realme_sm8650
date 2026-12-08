@@ -39,7 +39,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("report", type=Path)
     args = p.parse_args()
-    baseline = json.loads((Path(__file__).parent / "abi/fifth-run-regression.json").read_text())
+    baseline = json.loads((Path(__file__).parent / "abi/current-regression.json").read_text())
     result = inspect(args.report / "vmlinux.symvers", baseline)
     payload = json.dumps(result, indent=2)
     (args.report / "abi-regression.json").write_text(payload + "\n")
