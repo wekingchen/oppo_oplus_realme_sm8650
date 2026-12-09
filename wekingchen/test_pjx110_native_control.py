@@ -46,3 +46,21 @@ class NativeControlTests(unittest.TestCase):
         self.assertIn("READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE",h)
         self.assertIn("is_migration_disabled(p) ? task_cpu(p)",h)
         self.assertIn("i!=cpu && READ_ONCE(per_cpu(pjx110_pcp,i).nr)",h)
+
+    def test_error_publication_and_worker_claim_are_serialized(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"kernel/sched/ext.c"
+            p.parent.mkdir(parents=True)
+            p.write_text("\n".join(old for old,_ in port.EDITS))
+            port.apply(Path(d))
+            h=p.read_text()
+            self.assertEqual(h.count("DEFINE_RAW_SPINLOCK(pjx110_exit_lock)"),1)
+            worker=h.split("int i, cpu, type;",1)[1].split("cancel_delayed_work_sync",1)[0]
+            self.assertLess(worker.index("raw_spin_lock_irqsave"),worker.index("atomic_read(&scx_exit_type)"))
+            self.assertLess(worker.index("atomic_try_cmpxchg"),worker.rindex("raw_spin_unlock_irqrestore"))
+            self.assertIn("raw_spin_unlock_irqrestore(&pjx110_exit_lock, exit_flags);\n\t\t\treturn;",worker)
+            error=h.split("va_list args;",1)[1].split("pjx110_md_record_error(26);",1)[0]
+            self.assertLess(error.index("raw_spin_lock_irqsave"),error.index("atomic_try_cmpxchg"))
+            self.assertIn("raw_spin_unlock_irqrestore(&pjx110_exit_lock, exit_flags);\n\t\treturn;",error)
+            self.assertIn("va_end(args);\n\traw_spin_unlock_irqrestore(&pjx110_exit_lock, exit_flags);\n\n\tirq_work_queue",h)
+            self.assertIn("raw_spin_lock_irqsave(&pjx110_exit_lock, exit_flags);\n\tmemset(&scx_exit_info, 0, sizeof(scx_exit_info));\n\tatomic_set(&scx_exit_type, SCX_EXIT_NONE);\n\traw_spin_unlock_irqrestore",h)
