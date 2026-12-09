@@ -364,16 +364,23 @@ static bool pjx110_expired(struct scx_dispatch_q *dsq,unsigned int ms)
     return expired;
 }
 
+static bool pjx110_range_expired(struct rq *rq,struct rq_flags *rf,int first,int end)
+{
+    int i;
+    for (i=first;i<end;i++)
+        if (READ_ONCE(pjx110_gdsqs[i].nr) &&
+            pjx110_expired(&pjx110_gdsqs[i],pjx110_deadline_ms[i]) &&
+            consume_dispatch_q(rq,rf,&pjx110_gdsqs[i])) return true;
+    return false;
+}
+
 static bool pjx110_range(struct rq *rq,struct rq_flags *rf,int first,int end)
 {
     int i;
     /* Expired queues first, then normal order; preserve existing task migration
      * synchronization via consume_dispatch_q. No invented BPF queue mapping.
      */
-    for (i=first;i<end;i++)
-        if (READ_ONCE(pjx110_gdsqs[i].nr) &&
-            pjx110_expired(&pjx110_gdsqs[i],pjx110_deadline_ms[i]) &&
-            consume_dispatch_q(rq,rf,&pjx110_gdsqs[i])) return true;
+    if (pjx110_range_expired(rq,rf,first,end)) return true;
     for (i=first;i<end;i++)
         if (READ_ONCE(pjx110_gdsqs[i].nr) &&
             consume_dispatch_q(rq,rf,&pjx110_gdsqs[i])) return true;
@@ -432,44 +439,46 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
     int cpu=cpu_of(rq),i,period=1,nonperiod=1;
     unsigned int load;
     enum pjx110_class cls;
+    enum pjx110_dispatch_mode mode;
     struct scx_dispatch_q *pcp=&per_cpu(pjx110_pcp,cpu);
     if (!pjx110_requested || !pjx110_topology_ok)
         return false;
     if (!pjx110_active())
         goto drain;
-    cls=pjx110_cpu_class(cpu);
-    /* A task enqueued to a PCP can later gain affinity to another CPU.
-     * Attempt expired PCP work from other CPUs before global scanning.
-     * consume_dispatch_q still enforces affinity and migration rules. */
-    if (cls!=PJX_EXCLUSIVE && cls!=PJX_INVALID)
-        for_each_possible_cpu(i)
-            if (i!=cpu && READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
-                pjx110_expired(&per_cpu(pjx110_pcp,i),PJX110_PCP_DEADLINE_MS) &&
-                consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
-    load=pjx110_current_load();
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,0,&period);
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,1,&nonperiod);
+    cls=pjx110_cpu_class(cpu);
+    load=pjx110_current_load();
+    mode=pjx110_global_mode(load,cls);
     /* Provider registration or owner state can change between checks.
      * Do not treat the initialized permission values as live policy
      * after provider loss. Start the normal asynchronous exit and
      * drain residual queues without relying on the missing provider. */
     if (!pjx110_active())
         goto drain;
+    /* A task enqueued to a PCP can later gain affinity to another CPU.
+     * Attempt expired PCP work after provider checks. The common consumer
+     * enforces affinity and migration rules. */
+    if (mode!=PJX_DISPATCH_NONE)
+        for_each_possible_cpu(i)
+            if (i!=cpu && READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
+                pjx110_expired(&per_cpu(pjx110_pcp,i),PJX110_PCP_DEADLINE_MS) &&
+                consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
     if (READ_ONCE(pcp->nr) &&
-        (cls==PJX_EXCLUSIVE || pjx110_expired(pcp,PJX110_PCP_DEADLINE_MS)) &&
+        (mode!=PJX_DISPATCH_NORMAL || pjx110_expired(pcp,PJX110_PCP_DEADLINE_MS)) &&
         consume_dispatch_q(rq,rf,pcp)) return true;
-    if (cls!=PJX_EXCLUSIVE && cls!=PJX_INVALID) {
+    if (mode==PJX_DISPATCH_OVERDUE) {
+        /* Closed or stale reserve: keep overdue progress, but do not
+         * advance normal quota cursors for a CPU not in rescue mode. */
+        if (period==1 && pjx110_range_expired(rq,rf,0,PJX110_PERIOD_END)) return true;
+        if (nonperiod==1 && pjx110_range_expired(rq,rf,PJX110_PERIOD_END,
+                                               PJX110_GLOBAL_COUNT)) return true;
+    }
+    if (mode==PJX_DISPATCH_NORMAL) {
         if (period==1 && pjx110_range(rq,rf,0,PJX110_PERIOD_END)) return true;
         if (nonperiod==1) {
-            /* Prefer the requested stock rescue group and measured
-             * quota cursor; retain eligible cross-cluster progress.
-             * Direct idle selection is filtered separately. This is
-             * deliberately not a hard stock isolation boundary. */
-            if (cls==PJX_LITTLE ||
-                (cls==PJX_PARTIAL &&
-                 (load & (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|
-                          PJX110_LOAD_LITTLE|PJX110_LOAD_BIG))==
-                 (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|PJX110_LOAD_LITTLE))) {
+            /* Prefer requested rescue direction; retain other-group progress. */
+            if (pjx110_prefer_little(load,cls)) {
                 if (pjx110_nonperiod(rq,rf,1) || pjx110_nonperiod(rq,rf,0)) return true;
             } else {
                 if (pjx110_nonperiod(rq,rf,0) || pjx110_nonperiod(rq,rf,1)) return true;
@@ -479,7 +488,7 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
     if (READ_ONCE(pcp->nr) && consume_dispatch_q(rq,rf,pcp)) return true;
     /* Idle fallback also checks an online origin with changed affinity.
      * No foreign PCP work on exclusive/invalid CPUs except during drain. */
-    if (cls==PJX_EXCLUSIVE || cls==PJX_INVALID) return false;
+    if (mode!=PJX_DISPATCH_NORMAL) return false;
     for_each_possible_cpu(i)
         if (i!=cpu && READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
             consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
