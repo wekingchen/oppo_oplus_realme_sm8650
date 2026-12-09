@@ -57,6 +57,21 @@ static bool pjx110_vendor_ready(void)
            trace_android_vh_scx_consume_dsq_allowed_enabled();
 }
 
+/* Provider removal is not a valid steady-state native configuration.
+ * Tracepoint registration state and the stock readiness flag are checked
+ * together. Use the common asynchronous error exit (irq_work -> helper)
+ * rather than waiting for the teardown from inside an rq-locked tick.
+ * Do not trigger this for BPF or during native enable/disable transitions. */
+static bool pjx110_provider_failed(void)
+{
+    if (READ_ONCE(pjx110_owner)!=PJX_OWNER_NATIVE ||
+        scx_ops_enable_state()!=SCX_OPS_ENABLED ||
+        pjx110_vendor_ready())
+        return false;
+    scx_ops_error("pjx110: native vendor callback provider unavailable");
+    return true;
+}
+
 static bool pjx110_active(void)
 {
     return READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&

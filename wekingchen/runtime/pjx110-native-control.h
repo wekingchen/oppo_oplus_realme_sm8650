@@ -92,12 +92,13 @@ static int pjx110_native_set(bool enable)
         goto out;
     }
     if (enable) {
-        if (READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&
-            scx_ops_enable_state()==SCX_OPS_ENABLED) goto out;
         if (!pjx110_vendor_ready()) {
+            pjx110_provider_failed();
             ret=-EAGAIN;
             goto out;
         }
+        if (READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&
+            scx_ops_enable_state()==SCX_OPS_ENABLED) goto out;
         if (scx_ops_enable_state()!=SCX_OPS_DISABLED) {
             ret=-EBUSY;
             goto out;

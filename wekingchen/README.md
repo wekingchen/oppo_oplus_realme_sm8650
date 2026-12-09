@@ -57,3 +57,5 @@ adb shell cat /proc/modules
 运行阶段：新增独立诊断 native SCX 控制入口（默认不存在/关闭），复用现有 SCX 启停状态机、区分 BPF 与 native owner、检查队列清空。它不是原厂 scx_enable 的完整协议；只用于后续开发验证，不作为用户操作入口。原厂调度策略和真机门禁仍 BLOCKED。
 
 原厂 WALT 负载：已从匹配 Image 确认阈值及 CPU capacity 归一化，并接入实验性 native tick 和队列偏好。仅在明确启用及真实厂商回调注册时采样；隔离掩码/idle mask 修改与完整配额仍未实现，运行门禁保持 BLOCKED。
+
+模块信任链：第十七轮原厂 rfkill/libarc4 签名实际验证揭示候选缺原厂公钥。固定公开证书DER SHA256 57d3a40bdf817c23e966cb734aeef05e6fe95c6951c9ddc5487e88931c8b495e，以正常 SYSTEM_TRUSTED_KEYS 编入，保留签名、MODVERSIONS、GKI保护；`module-trust.json` 检查实际Image证书和保护列表。仅静态诊断，不表示完整签名加载或真机通过。native provider失效时通过原有SCX异步错误退出路径回退。
