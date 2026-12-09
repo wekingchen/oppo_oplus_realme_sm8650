@@ -329,6 +329,13 @@ static bool pjx110_misfit(struct rq *rq,struct task_struct *p,
     if (!pjx110_misfit_index(i) ||
         !pjx110_util(-1,p,&util) || util<=PJX110_MISFIT_UTIL)
         return false;
+    /* The bridge's misfit preference must not strand a runnable task
+     * when its alternate CPUs remain busy. Use the actual task age,
+     * not a cached queue-head timeout. The caller still enforces
+     * affinity/migration rules and the dispatch-level vendor veto. */
+    if (time_after_eq(jiffies,(unsigned long)p->scx->runnable_at+
+                      msecs_to_jiffies(pjx110_deadline_ms[i])))
+        return false;
     /* Conservative bridge: do not strand a task restricted to LITTLE. */
     for_each_cpu_and(cpu,p->cpus_ptr,cpu_active_mask)
         if (!cpumask_test_cpu(cpu,iso_masks.little) &&
@@ -428,15 +435,8 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
     struct scx_dispatch_q *pcp=&per_cpu(pjx110_pcp,cpu);
     if (!pjx110_requested || !pjx110_topology_ok)
         return false;
-    if (!pjx110_active()) {
-        /* Forward progress on disable/provider loss; do not apply vendor veto
-         * to residual queues when native policy is no longer active. */
-        if (pjx110_range(rq,rf,0,PJX110_GLOBAL_COUNT)) return true;
-        for_each_possible_cpu(i)
-            if (READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
-                consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
-        return false;
-    }
+    if (!pjx110_active())
+        goto drain;
     cls=pjx110_cpu_class(cpu);
     /* A task enqueued to a PCP can later gain affinity to another CPU.
      * Attempt expired PCP work from other CPUs before global scanning.
@@ -449,6 +449,12 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
     load=pjx110_current_load();
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,0,&period);
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,1,&nonperiod);
+    /* Provider registration or owner state can change between checks.
+     * Do not treat the initialized permission values as live policy
+     * after provider loss. Start the normal asynchronous exit and
+     * drain residual queues without relying on the missing provider. */
+    if (!pjx110_active())
+        goto drain;
     if (READ_ONCE(pcp->nr) &&
         (cls==PJX_EXCLUSIVE || pjx110_expired(pcp,PJX110_PCP_DEADLINE_MS)) &&
         consume_dispatch_q(rq,rf,pcp)) return true;
@@ -476,6 +482,15 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
     if (cls==PJX_EXCLUSIVE || cls==PJX_INVALID) return false;
     for_each_possible_cpu(i)
         if (i!=cpu && READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
+            consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
+    return false;
+drain:
+    pjx110_provider_failed();
+    /* Progress on disable/provider loss; the common DSQ consumer still
+     * enforces affinity. No vendor veto on residual queues in drain. */
+    if (pjx110_range(rq,rf,0,PJX110_GLOBAL_COUNT)) return true;
+    for_each_possible_cpu(i)
+        if (READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
             consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
     return false;
 }
