@@ -33,3 +33,30 @@ class ProviderExitTests(unittest.TestCase):
         ctl=(ROOT/"runtime/pjx110-native-control.h").read_text()
         enable=ctl.split("    if (enable) {",1)[1].split("    } else if",1)[0]
         self.assertLess(enable.index("!pjx110_vendor_ready()"),enable.index("SCX_OPS_ENABLED) goto out;"))
+
+    def test_provider_recheck_after_permission_and_enable(self):
+        h=(ROOT/"runtime/pjx110-native-runtime.h").read_text()
+        consume=h.split("static bool pjx110_consume(",1)[1].split("/* Page-backed",1)[0]
+        callbacks=consume.index("trace_android_vh_scx_consume_dsq_allowed(rq,rf,1,&nonperiod);")
+        recheck=consume.index("if (!pjx110_active())",callbacks)
+        self.assertLess(recheck,consume.index("if (period==1"))
+        self.assertIn("goto drain;",consume[recheck:])
+        drain=consume.split("drain:",1)[1]
+        self.assertLess(drain.index("pjx110_provider_failed();"),drain.index("pjx110_range("))
+        self.assertIn("consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))",drain)
+        ctl=(ROOT/"runtime/pjx110-native-control.h").read_text()
+        enable=ctl.split("ret=scx_ops_enable(&ops);",1)[1].split("} else if (READ_ONCE(pjx110_owner)",1)[0]
+        self.assertIn("else if (!pjx110_vendor_ready())",enable)
+        self.assertIn("pjx110_provider_failed();",enable)
+        self.assertIn("ret=-EAGAIN;",enable)
+        read=ctl.split("static ssize_t pjx110_native_read(",1)[1].split("static ssize_t pjx110_native_write(",1)[0]
+        self.assertIn("if (pjx110_active())",read)
+
+    def test_misfit_preference_is_bounded_by_task_age(self):
+        h=(ROOT/"runtime/pjx110-native-runtime.h").read_text()
+        misfit=h.split("static bool pjx110_misfit(",1)[1].split("static bool pjx110_expired(",1)[0]
+        self.assertLess(misfit.index("!pjx110_misfit_index(i)"),misfit.index("pjx110_deadline_ms[i]"))
+        self.assertIn("time_after_eq(jiffies,(unsigned long)p->scx->runnable_at+",misfit)
+        self.assertIn("msecs_to_jiffies(pjx110_deadline_ms[i])))\n        return false;",misfit)
+        self.assertIn("for_each_cpu_and(cpu,p->cpus_ptr,cpu_active_mask)",misfit)
+        self.assertIn("!is_migration_disabled(p)",misfit)
