@@ -89,7 +89,7 @@ static int pjx110_native_set(bool enable)
     if (enable) {
         if (READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&
             scx_ops_enable_state()==SCX_OPS_ENABLED) goto out;
-        if (!atomic_read(&ext_module_loaded)) {
+        if (!pjx110_vendor_ready()) {
             ret=-EAGAIN;
             goto out;
         }
@@ -101,6 +101,7 @@ static int pjx110_native_set(bool enable)
             ret=-EUCLEAN;
             goto out;
         }
+        pjx110_reset_load();
         WRITE_ONCE(pjx110_owner,PJX_OWNER_NATIVE);
         ret=scx_ops_enable(&ops);
         if (ret) pjx110_refresh_owner();

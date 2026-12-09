@@ -98,5 +98,23 @@
       "Minidump control-state fields not yet reproduced; unavailable values are marked",
       "No target boot, module initialization or DroidSpaces regression validation"
     ]
+  },
+  "dynamic_load": {
+    "source": "matching stock Image; .data 0x2076958..0x2076970, partial_dynamic_ctrl 0x300d64..0x301158, get_cpus_max_util 0x301158..0x3013a4, set_partial_rescue 0x3013a4..0x30158c",
+    "big": {
+      "high": 55,
+      "low": 40
+    },
+    "little": {
+      "high": 65,
+      "low": 50
+    },
+    "partial": {
+      "high": 75,
+      "low": 60
+    },
+    "normalization": "vendor util * 100 / per_cpu cpu_scale",
+    "comparison": "strict > high and < low; both groups low close rescue",
+    "scope": "diagnostic sampling and preference only; no mask mutation or full stock quota/rescue policy"
   }
 }

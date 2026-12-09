@@ -27,6 +27,10 @@ static bool pjx110_topology_ok __ro_after_init;
 static struct md_info_t *pjx110_md;
 static DEFINE_RAW_SPINLOCK(pjx110_md_lock);
 static int pjx110_switch_state;
+static DEFINE_RAW_SPINLOCK(pjx110_load_lock);
+static unsigned long pjx110_load_jiffy;
+static bool pjx110_load_sampled;
+static unsigned int pjx110_load_state;
 static void init_dsq(struct scx_dispatch_q *dsq, u64 dsq_id);
 static bool consume_dispatch_q(struct rq *rq, struct rq_flags *rf,
                                struct scx_dispatch_q *dsq);
@@ -37,12 +41,20 @@ static int __init pjx110_native_param(char *value)
 }
 early_param("pjx110.native_dsq", pjx110_native_param);
 
+static bool pjx110_vendor_ready(void)
+{
+    return atomic_read(&ext_module_loaded) &&
+           trace_android_vh_get_util_enabled() &&
+           trace_android_vh_scx_cpu_exclusive_enabled() &&
+           trace_android_vh_scx_consume_dsq_allowed_enabled();
+}
+
 static bool pjx110_active(void)
 {
     return READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&
            pjx110_requested && pjx110_topology_ok &&
            scx_ops_enable_state()==SCX_OPS_ENABLED &&
-           atomic_read(&ext_module_loaded) &&
+           pjx110_vendor_ready() &&
            !SCX_HAS_OP(enqueue) && !SCX_HAS_OP(dispatch);
 }
 
@@ -148,13 +160,71 @@ static enum pjx110_class pjx110_cpu_class(int cpu)
 static bool pjx110_util(int cpu, struct task_struct *p,u64 *out)
 {
     u64 val=~0ULL;
-    if (!atomic_read(&ext_module_loaded) ||
+    if (!atomic_read(&ext_module_loaded) || !trace_android_vh_get_util_enabled() ||
         (p ? cpu!=-1 : (!ops_cpu_valid(cpu) || !cpu_active(cpu))))
         return false;
     trace_android_vh_get_util(cpu,p,&val);
     if (val==~0ULL) return false;
     *out=val;
     return true;
+}
+
+/* Exactly one sampling attempt per jiffy across CPUs. No workqueue can
+ * outlive disable, and no blocking lock is acquired under rq lock.
+ * The stock module's CPU get_util callback is a read of per-CPU WALT data.
+ * Sample only active CPUs, require a complete nonempty group and recheck
+ * its active membership; no lockless writes to the exported masks.
+ */
+static bool pjx110_group_load(const struct cpumask *group,u64 *out)
+{
+    cpumask_t active;
+    u64 max_load=0,raw,percent;
+    int cpu;
+    cpumask_and(&active,group,cpu_active_mask);
+    if (cpumask_empty(&active)) return false;
+    for_each_cpu(cpu,&active) {
+        if (!pjx110_util(cpu,NULL,&raw) ||
+            !pjx110_percent(raw,arch_scale_cpu_capacity(cpu),&percent))
+            return false;
+        if (percent>max_load) max_load=percent;
+    }
+    if (!cpumask_equal(&active,group) &&
+        !cpumask_subset(&active,cpu_active_mask)) return false;
+    for_each_cpu(cpu,group)
+        if (cpumask_test_cpu(cpu,&active)!=cpu_active(cpu)) return false;
+    *out=max_load;
+    return true;
+}
+
+static void pjx110_sample_load(void)
+{
+    unsigned long flags,now=jiffies;
+    u64 little=0,big=0,partial=0;
+    bool valid;
+    if (!pjx110_active()) return;
+    if (!raw_spin_trylock_irqsave(&pjx110_load_lock,flags)) return;
+    if (pjx110_load_sampled && pjx110_load_jiffy==now) goto out;
+    pjx110_load_sampled=true;
+    pjx110_load_jiffy=now;
+    valid=pjx110_group_load(iso_masks.little,&little) &&
+          pjx110_group_load(iso_masks.big,&big) &&
+          pjx110_group_load(iso_masks.partial,&partial) &&
+          pjx110_active();
+    WRITE_ONCE(pjx110_load_state,pjx110_load_step(
+               READ_ONCE(pjx110_load_state),valid,little,big,partial));
+out:
+    raw_spin_unlock_irqrestore(&pjx110_load_lock,flags);
+}
+
+/* Invoked only before task activation or after the existing disable path
+ * has switched tasks away and synchronized in-flight calls. */
+static void pjx110_reset_load(void)
+{
+    unsigned long flags;
+    raw_spin_lock_irqsave(&pjx110_load_lock,flags);
+    pjx110_load_sampled=false;
+    WRITE_ONCE(pjx110_load_state,0);
+    raw_spin_unlock_irqrestore(&pjx110_load_lock,flags);
 }
 
 static bool pjx110_misfit(struct rq *rq,struct task_struct *p,
@@ -218,6 +288,7 @@ static bool pjx110_range(struct rq *rq,struct rq_flags *rf,int first,int end)
 static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
 {
     int cpu=cpu_of(rq),i,period=1,nonperiod=1;
+    unsigned int load;
     enum pjx110_class cls;
     struct scx_dispatch_q *pcp=&per_cpu(pjx110_pcp,cpu);
     if (!pjx110_requested || !pjx110_topology_ok)
@@ -232,6 +303,7 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
         return false;
     }
     cls=pjx110_cpu_class(cpu);
+    load=READ_ONCE(pjx110_load_state);
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,0,&period);
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,1,&nonperiod);
     if (READ_ONCE(pcp->nr) &&
@@ -244,7 +316,11 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
              * dynamic cluster rescue and round/quota state are NOT restored.
              * Prefer stock cluster order but retain eligible cross-cluster
              * progress; do not invent a load-control decision. */
-            if (cls==PJX_LITTLE) {
+            if (cls==PJX_LITTLE ||
+                (cls==PJX_PARTIAL &&
+                 (load & (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|
+                          PJX110_LOAD_LITTLE|PJX110_LOAD_BIG))==
+                 (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|PJX110_LOAD_LITTLE))) {
                 if (pjx110_range(rq,rf,8,10) || pjx110_range(rq,rf,5,8)) return true;
             } else {
                 if (pjx110_range(rq,rf,5,8) || pjx110_range(rq,rf,8,10)) return true;
@@ -330,6 +406,16 @@ static int pjx110_panic(struct notifier_block *nb,unsigned long action,void *unu
     misc.scx_ops_enable_state_var=scx_ops_enable_state();
     misc.non_ext_task=atomic_read(&non_ext_task);
     misc.misfit_ds=PJX110_MISFIT_UTIL;
+    misc.parctrl_high_ratio=PJX110_BIG_HIGH;
+    misc.parctrl_low_ratio=PJX110_BIG_LOW;
+    misc.parctrl_high_ratio_l=PJX110_LITTLE_HIGH;
+    misc.parctrl_low_ratio_l=PJX110_LITTLE_LOW;
+    misc.isoctrl_high_ratio=PJX110_PARTIAL_HIGH;
+    misc.isoctrl_low_ratio=PJX110_PARTIAL_LOW;
+    /* Diagnostic rescue state is real; isolate_ctrl is not implemented
+     * as a mask mutation, so leave that field unavailable. */
+    if (READ_ONCE(pjx110_load_state)&PJX110_LOAD_VALID)
+        misc.partial_enable=!!(READ_ONCE(pjx110_load_state)&PJX110_LOAD_RESCUE);
     misc.snap_jiffies=jiffies;
     misc.snap_time=sched_clock();
     pjx110_md_snapshot(pjx110_md,q,PJX110_GLOBAL_COUNT,r,scx,PJX110_MD_CPU_SLOTS,&misc);

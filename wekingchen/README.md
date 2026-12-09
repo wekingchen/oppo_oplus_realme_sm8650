@@ -55,3 +55,5 @@ adb shell cat /proc/modules
 静态验收证据见 `abi/pjx110-run15-evidence.json`。`symbol_gate` 与 `config_gate` 独立显示，综合 targeted_gate 不放宽。未实现原厂运行行为前，构建成功和 CRC 100% 均不构成刷机许可。
 
 运行阶段：新增独立诊断 native SCX 控制入口（默认不存在/关闭），复用现有 SCX 启停状态机、区分 BPF 与 native owner、检查队列清空。它不是原厂 scx_enable 的完整协议；只用于后续开发验证，不作为用户操作入口。原厂调度策略和真机门禁仍 BLOCKED。
+
+原厂 WALT 负载：已从匹配 Image 确认阈值及 CPU capacity 归一化，并接入实验性 native tick 和队列偏好。仅在明确启用及真实厂商回调注册时采样；隔离掩码/idle mask 修改与完整配额仍未实现，运行门禁保持 BLOCKED。

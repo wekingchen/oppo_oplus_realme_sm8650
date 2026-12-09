@@ -18,6 +18,61 @@
 #define PJX110_MD_VERSION 0x0000302e302e3176ULL
 #define PJX110_MD_BYTES 4096
 #define PJX110_MISFIT_UTIL 90
+/* Raw defaults directly read from stock Image .data 0x2076958..0x2076970. */
+#define PJX110_BIG_HIGH 55
+#define PJX110_BIG_LOW 40
+#define PJX110_LITTLE_HIGH 65
+#define PJX110_LITTLE_LOW 50
+#define PJX110_PARTIAL_HIGH 75
+#define PJX110_PARTIAL_LOW 60
+#define PJX110_LOAD_VALID 1U
+#define PJX110_LOAD_RESCUE 2U
+#define PJX110_LOAD_LITTLE 4U
+#define PJX110_LOAD_BIG 8U
+#define PJX110_LOAD_ISOLATE 16U
+
+/* Stock max utilization uses (vendor util * 100) / cpu_scale.
+ * Do not turn missing or invalid samples into idle CPUs. */
+static inline int pjx110_percent(unsigned long long raw,
+                                 unsigned long cap, unsigned long long *out)
+{
+    if (!cap || raw > (~0ULL)/100 || !out) return 0;
+    *out=(raw*100)/cap;
+    return 1;
+}
+
+/* Reproduce the strict comparisons of partial_dynamic_ctrl:
+ * > high opens rescue, both < low close it; equality retains state.
+ * Rescue demand bits are the actual high comparisons, not latched.
+ * Isolation is considered only while partial rescue is open.
+ * Invalid/missing group samples explicitly invalidate policy. */
+static inline unsigned int pjx110_load_step(unsigned int old,int valid,
+                 unsigned long long little,unsigned long long big,
+                 unsigned long long partial)
+{
+    unsigned int next=PJX110_LOAD_VALID;
+    int l=little>PJX110_LITTLE_HIGH, b=big>PJX110_BIG_HIGH;
+    int rescue=(old & PJX110_LOAD_VALID) && (old & PJX110_LOAD_RESCUE);
+    int isolate=(old & PJX110_LOAD_VALID) && (old & PJX110_LOAD_ISOLATE);
+    if (!valid) return 0;
+    if (l || b) rescue=1;
+    else if (little<PJX110_LITTLE_LOW && big<PJX110_BIG_LOW) rescue=0;
+    if (rescue) {
+        next |= PJX110_LOAD_RESCUE;
+        if (l || b) {
+            if (l) next |= PJX110_LOAD_LITTLE;
+            if (b) next |= PJX110_LOAD_BIG;
+        } else {
+            /* Stock preserves last rescue direction until an over-high
+             * group changes or both groups fall below low. */
+            next |= old & (PJX110_LOAD_LITTLE|PJX110_LOAD_BIG);
+        }
+        if (partial>PJX110_PARTIAL_HIGH) isolate=1;
+        else if (partial<PJX110_PARTIAL_LOW) isolate=0;
+        if (isolate) next |= PJX110_LOAD_ISOLATE;
+    }
+    return next;
+}
 #define PJX110_MASK_EX_FREE 0x90UL
 #define PJX110_MASK_EXCLUSIVE 0x00UL
 #define PJX110_MASK_PARTIAL 0x60UL

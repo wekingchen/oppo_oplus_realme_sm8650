@@ -22,7 +22,7 @@ class NativeControlTests(unittest.TestCase):
             self.assertIn('proc_create("pjx110_native_enable",0600',h)
             self.assertIn("capable(CAP_SYS_ADMIN)",h)
             self.assertIn("!pjx110_requested || !pjx110_topology_ok",h)
-            self.assertIn("!atomic_read(&ext_module_loaded)",h)
+            self.assertIn("!pjx110_vendor_ready()",h)
             self.assertIn("scx_ops_enable(&ops)",h)
             self.assertIn("kthread_flush_work(&scx_ops_disable_work)",h)
             self.assertIn("!pjx110_queues_empty()",h)
