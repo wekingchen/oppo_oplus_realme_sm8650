@@ -12,21 +12,50 @@ RELEASE = "6.1.157-android14-11-o-g00d81d97d759"
 MARKER = re.compile(r"ace3pro-[0-9a-f]{12}-(?:[0-9]+-[0-9]+|local-[0-9a-f]{12})")
 FIRMWARE = "16.0.5.1301"
 
-def identity(image, host):
+def macro_string(header, name):
+    matches = re.findall(r'^\s*#define\s+' + re.escape(name) +
+                         r'\s+("(?:[^"\\]|\\.)*")\s*$', Path(header).read_text(), re.M)
+    if len(matches) != 1:
+        raise ValueError("missing or ambiguous generated macro: " + name)
+    value = json.loads(matches[0])
+    if not value or any(ord(c) < 32 or ord(c) > 126 for c in value):
+        raise ValueError("invalid generated macro: " + name)
+    return value
+
+def banner_offset(system_map):
+    symbols = {}
+    for line in Path(system_map).read_text().splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[2] in ("_text", "linux_banner"):
+            address, kind, name = parts
+            if name in symbols or kind.lower() in ("w", "v", "u"):
+                raise ValueError("ambiguous or weak final symbol: " + name)
+            symbols[name] = int(address, 16)
+    if set(symbols) != {"_text", "linux_banner"}:
+        raise ValueError("missing final image symbols")
+    return symbols["linux_banner"] - symbols["_text"]
+
+def identity(image, host, compile_header, version_header, system_map):
     if not MARKER.fullmatch(host):
         raise ValueError("invalid unique build host")
     data = Path(image).read_bytes()
     if len(data) < 64 or data[56:60] != b"ARM\x64":
         raise ValueError("expected raw ARM64 Image")
-    prefix = ("Linux version " + RELEASE + " (ace3pro@" + host + ") ").encode()
-    banners = set(re.findall(re.escape(prefix) + rb"[^\x00\r\n]{1,512}\n\x00", data))
-    if len(banners) != 1:
-        raise ValueError("exact unique Linux banner missing or ambiguous")
-    banner = banners.pop()[:-2].decode("ascii")
+    user = macro_string(compile_header, "LINUX_COMPILE_BY")
+    actual_host = macro_string(compile_header, "LINUX_COMPILE_HOST")
+    compiler = macro_string(compile_header, "LINUX_COMPILER")
+    version = macro_string(version_header, "UTS_VERSION")
+    if user != "ace3pro" or actual_host != host or not re.match(r"^#[0-9]+ ", version):
+        raise ValueError("generated identity mismatch or temporary UTS_VERSION")
+    banner = f"Linux version {RELEASE} ({user}@{host}) ({compiler}) {version}"
+    encoded = banner.encode("ascii") + b"\n\0"
+    offset = banner_offset(system_map)
+    if offset < 64 or offset + len(encoded) > len(data) or data[offset:offset+len(encoded)] != encoded:
+        raise ValueError("final linked linux_banner does not match generated build identity")
     return {"schema": 1, "kernelrelease": RELEASE, "build_host": host,
             "proc_version": banner, "image_sha256": hashlib.sha256(data).hexdigest(),
-            "image_bytes": len(data), "flash_allowed": False,
-            "temporary_boot_allowed": False, "scope": "identity only"}
+            "image_bytes": len(data), "linux_banner_image_offset": offset,
+            "flash_allowed": False, "temporary_boot_allowed": False, "scope": "identity only"}
 
 def validate_snapshot(s):
     if s.get("boot_completed") != "1" or s.get("slot") not in ("_a", "_b"):
@@ -71,13 +100,16 @@ def main():
     b.add_argument("image", type=Path)
     b.add_argument("host")
     b.add_argument("output", type=Path)
+    b.add_argument("--compile-header", type=Path, required=True)
+    b.add_argument("--version-header", type=Path, required=True)
+    b.add_argument("--system-map", type=Path, required=True)
     v = sub.add_parser("verify")
     for name in ("manifest", "baseline", "trial", "restored"):
         v.add_argument(name, type=Path)
     a = p.parse_args()
     try:
         if a.cmd == "manifest":
-            result = identity(a.image, a.host)
+            result = identity(a.image, a.host, a.compile_header, a.version_header, a.system_map)
             a.output.write_text(json.dumps(result, indent=2)+"\n", encoding="utf-8")
         else:
             result = verify_trial(*(json.loads(getattr(a,n).read_text(encoding="utf-8"))
