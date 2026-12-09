@@ -36,4 +36,55 @@ python3 wekingchen/patches/restore-pjx110-quota.py "$tmp"
 python3 wekingchen/patches/restore-pjx110-idle-policy.py "$tmp"
 python3 wekingchen/patches/restore-pjx110-provider-exit.py "$tmp"
 python3 wekingchen/patches/restore-pjx110-task-lifetime.py "$tmp"
+# Check the real fork caller and error-unwind labels, not only patch fixtures.
+python3 - "$tmp" <<'PY'
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+fork = (root / "kernel/fork.c").read_text()
+core = (root / "kernel/sched/core.c").read_text()
+ext = (root / "kernel/sched/ext.c").read_text()
+
+def ordered(source, name, *anchors):
+    pos = -1
+    for anchor in anchors:
+        if source.count(anchor) != 1:
+            raise SystemExit(f"{name}: missing or ambiguous anchor {anchor!r}")
+        next_pos = source.index(anchor)
+        if next_pos <= pos:
+            raise SystemExit(f"{name}: unexpected order of {anchor!r}")
+        pos = next_pos
+
+ordered(core, "scheduler allocation / cancellation",
+        "ret = scx_pre_fork(p);\n\tif (ret)\n\t\treturn ret;",
+        "goto out_cancel;",
+        "out_cancel:\n\tscx_cancel_fork(p);\n\treturn ret;")
+ordered(fork, "copy_process ownership / unwind",
+        "retval = sched_fork(clone_flags, p);\n\tif (retval)\n\t\tgoto bad_fork_cleanup_policy;",
+        "retval = perf_event_init_task(p, clone_flags);\n\tif (retval)\n\t\tgoto bad_fork_sched_cancel_fork;",
+        "retval = sched_cgroup_fork(p, args);\n\tif (retval)\n\t\tgoto bad_fork_cancel_cgroup;",
+        "sched_post_fork(p);",
+        "bad_fork_cancel_cgroup:\n\tcgroup_cancel_fork(p, args);",
+        "bad_fork_sched_cancel_fork:\n\tsched_cancel_fork(p);",
+        "bad_fork_cleanup_policy:",
+        "bad_fork_free:",
+        "delayed_free_task(p);")
+ordered(fork, "normal final release",
+        "void __put_task_struct(struct task_struct *tsk)",
+        "sched_ext_free(tsk);",
+        "sched_core_free(tsk);\n\tfree_task(tsk);")
+ordered(fork, "SCX object release after vendor callback",
+        "void free_task(struct task_struct *tsk)",
+        "trace_android_vh_free_task(tsk);",
+        "kfree(tsk->scx);\n\ttsk->scx = NULL;",
+        "bpf_task_storage_free(tsk);\n\tfree_task_struct(tsk);")
+ordered(ext, "SCX allocation and publication",
+        "int scx_pre_fork(struct task_struct *p)",
+        "if (!p->scx)\n\t\treturn -ENOMEM;",
+        "INIT_LIST_HEAD(&p->scx->tasks_node);",
+        "percpu_down_read(&scx_fork_rwsem);",
+        "void scx_post_fork(struct task_struct *p)",
+        "list_add_tail(&p->scx->tasks_node, &scx_tasks);")
+print("Pinned-source fork ownership/unwind contracts passed")
+PY
 echo "Quick checks and pinned-source SCX lifetime preflight passed"
