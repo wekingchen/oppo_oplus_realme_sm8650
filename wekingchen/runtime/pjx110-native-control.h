@@ -35,9 +35,13 @@ static void pjx110_refresh_owner(void)
     /* Native watchdog/sysrq disable can complete asynchronously. BPF
      * remains registered until its own unreg, even after runtime failure. */
     if (READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&
-        scx_ops_enable_state()==SCX_OPS_DISABLED &&
-        pjx110_queues_empty())
-        WRITE_ONCE(pjx110_owner,PJX_OWNER_NONE);
+        scx_ops_enable_state()==SCX_OPS_DISABLED) {
+        /* DISABLED can be published before the worker finishes its tail.
+         * Flush before owner reuse so late reset cannot clobber new state. */
+        kthread_flush_work(&scx_ops_disable_work);
+        if (scx_ops_enable_state()==SCX_OPS_DISABLED && pjx110_queues_empty())
+            WRITE_ONCE(pjx110_owner,PJX_OWNER_NONE);
+    }
 }
 
 static int bpf_scx_reg(void *kdata)
@@ -110,10 +114,9 @@ static int pjx110_native_set(bool enable)
             pjx110_refresh_owner();
         }
     } else if (READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE) {
-        if (scx_ops_enable_state()!=SCX_OPS_DISABLED) {
+        if (scx_ops_enable_state()!=SCX_OPS_DISABLED)
             scx_ops_disable(SCX_EXIT_UNREG);
-            kthread_flush_work(&scx_ops_disable_work);
-        }
+        kthread_flush_work(&scx_ops_disable_work);
         if (scx_ops_enable_state()!=SCX_OPS_DISABLED || !pjx110_queues_empty())
             ret=-EUCLEAN;
         else

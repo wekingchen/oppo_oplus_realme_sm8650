@@ -188,8 +188,6 @@ static bool pjx110_group_load(const struct cpumask *group,u64 *out)
             return false;
         if (percent>max_load) max_load=percent;
     }
-    if (!cpumask_equal(&active,group) &&
-        !cpumask_subset(&active,cpu_active_mask)) return false;
     for_each_cpu(cpu,group)
         if (cpumask_test_cpu(cpu,&active)!=cpu_active(cpu)) return false;
     *out=max_load;
@@ -205,7 +203,7 @@ static void pjx110_sample_load(void)
     if (!raw_spin_trylock_irqsave(&pjx110_load_lock,flags)) return;
     if (pjx110_load_sampled && pjx110_load_jiffy==now) goto out;
     pjx110_load_sampled=true;
-    pjx110_load_jiffy=now;
+    WRITE_ONCE(pjx110_load_jiffy,now);
     valid=pjx110_group_load(iso_masks.little,&little) &&
           pjx110_group_load(iso_masks.big,&big) &&
           pjx110_group_load(iso_masks.partial,&partial) &&
@@ -304,6 +302,10 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
     }
     cls=pjx110_cpu_class(cpu);
     load=READ_ONCE(pjx110_load_state);
+    /* Do not retain a rescue preference across a long tickless interval.
+     * Two ticks is a diagnostic freshness bound, not a stock constant. */
+    if (time_after(jiffies,READ_ONCE(pjx110_load_jiffy)+2))
+        load=0;
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,0,&period);
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,1,&nonperiod);
     if (READ_ONCE(pcp->nr) &&

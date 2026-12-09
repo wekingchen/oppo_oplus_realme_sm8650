@@ -18,7 +18,7 @@ def apply(root):
     data=p.read_bytes()
     for old,new in EDITS:
         a,b=old.encode(),new.encode()
-        if data.count(a)!=1:
+        if data.count(a)!=1 or b in data:
             raise ValueError("WALT sampling anchor missing or ambiguous")
         data=data.replace(a,b,1)
     p.write_bytes(data)

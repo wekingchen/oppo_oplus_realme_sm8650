@@ -18,8 +18,10 @@ class WaltTests(unittest.TestCase):
             port.apply(Path(t))
             self.assertIn("pjx110_sample_load();",p.read_text())
             self.assertIn("pjx110_reset_load();",p.read_text())
+            before=p.read_bytes()
             with self.assertRaises(ValueError):
                 port.apply(Path(t))
+            self.assertEqual(p.read_bytes(),before)
 
     def test_compiled_stock_thresholds(self):
         c=r'''
