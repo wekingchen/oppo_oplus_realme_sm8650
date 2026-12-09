@@ -107,10 +107,10 @@
     "native_default": "disabled",
     "reasons": [
       "Native HMBIRD activation and teardown not demonstrated on target",
-      "Stock dynamic CPU rescue, round and quota policy not reproduced",
-      "CPU-level WALT utilization control is not integrated",
-      "Minidump control-state fields not yet reproduced; unavailable values are marked",
-      "No target boot, module initialization or DroidSpaces regression validation"
+      "Stock hard isolation and dynamic rescue dispatch are not fully reproduced; direct idle eligibility only",
+      "Native runtime quota and PCP concurrent semantics unvalidated",
+      "Stock scx_enable input adapted, not full ext_ctrl protocol or default boot behavior",
+      "No complete vendor_dlkm audit, target boot, module initialization or DroidSpaces regression validation"
     ]
   },
   "dynamic_load": {
@@ -132,11 +132,12 @@
     "scope": "diagnostic sampling and preference only; no mask mutation or full stock quota/rescue policy"
   },
   "diagnostic_preflight": {
-    "run": 48243793933,
-    "commit": "160beff16bc0bdf6b4eeea0e091973a296bf235c",
-    "tests_passed": 53,
+    "run": 48248375980,
+    "commit": "c5f12f0be73b0a22e9fe9ab2dc43fbc12202e1c2",
+    "tests_passed": 59,
     "upstream_entries_unchanged": 41,
-    "scope": "native lifecycle, SCX rq initialization, WALT sampling and strict patch chain; runtime unvalidated"
+    "scope": "SCX lifecycle, WALT, runtime quota, direct idle candidate policy and guarded stock integer input",
+    "runtime_validated": false
   },
   "idle_control": {
     "source": "stock partial_dynamic_ctrl@0x300f10..0x3010e0, update_cpus_idle@0x30a9bc, __scx_update_idle@0x302504; idle_masks@0x2046540 and iso_masks@0x224ac68",
