@@ -49,3 +49,5 @@ adb shell cat /proc/modules
 
 ## 剩余接口集中开发
 第十四轮为基线。剩余 CPU 掩码/负载/独占/队列许可/Minidump 必须按同一批次开发；`staging/` 是独立可运行测试模型，不是已接入内核的实现。保持原厂 CRC、结构指纹和运行语义门禁，不因用户要求加速放宽。第三方 LKM 路线仅并行评估，原有自编内核路线及证据完整保留。
+
+原厂执行逻辑证据：`tools/stock_image_symbols.py` 离线检查未修补原厂 boot 或解压 Image，默认要求已采集的BTF指纹与release一致，输出选定调度函数的镜像相对偏移及代码范围。开发者执行；用户无需安装Python，无需重新开机。不要上传APatch修改后的boot。
