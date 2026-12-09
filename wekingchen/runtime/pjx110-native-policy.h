@@ -96,6 +96,37 @@ static inline int pjx110_idle_candidate(unsigned int load,int cpu_class)
     }
 }
 
+/* Conservative dispatch preference, not stock hard isolation:
+ * closed reserve CPUs may help overdue queues but not ordinary global
+ * traffic. Local/pinned work is handled separately. Vendor permission
+ * still gates each global queue category, including overdue work. */
+enum pjx110_dispatch_mode { PJX_DISPATCH_NONE, PJX_DISPATCH_OVERDUE,
+                            PJX_DISPATCH_NORMAL };
+static inline enum pjx110_dispatch_mode pjx110_global_mode(unsigned int load,
+                                                           int cpu_class)
+{
+    switch (cpu_class) {
+    case 0: case 1: return PJX_DISPATCH_NORMAL;
+    case 2: case 4:
+        return pjx110_idle_candidate(load,cpu_class) ?
+               PJX_DISPATCH_NORMAL : PJX_DISPATCH_OVERDUE;
+    default: return PJX_DISPATCH_NONE;
+    }
+}
+
+/* Prefer LITTLE's group on its own CPUs, or on a reserve CPU
+ * when LITTLE alone requests rescue. Both-demand defaults to BIG-first,
+ * with the other group still available. No stock equivalence claimed. */
+static inline int pjx110_prefer_little(unsigned int load,int cpu_class)
+{
+    unsigned int demand=PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|
+                        PJX110_LOAD_LITTLE|PJX110_LOAD_BIG;
+    if (cpu_class==0) return 1;
+    return (cpu_class==2 || cpu_class==4) &&
+           pjx110_global_mode(load,cpu_class)==PJX_DISPATCH_NORMAL &&
+           (load&demand)==(PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|PJX110_LOAD_LITTLE);
+}
+
 static const unsigned int pjx110_deadline_ms[PJX110_GLOBAL_COUNT] =
     {0, 1, 2, 4, 6, 8, 16, 32, 64, 128};
 #define PJX110_PCP_DEADLINE_MS 20
