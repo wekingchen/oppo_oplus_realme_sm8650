@@ -139,6 +139,53 @@ static inline unsigned long long pjx110_charge(unsigned long long used,
     if (used>=quota || delta>=quota-used) return quota;
     return used+delta;
 }
+/* Diagnostic PCP epoch model: one budget per CPU, not one per
+ * group scan. Observe both group sequences without wiping an open
+ * budget. A revision protects the unlocked consume failure path
+ * from discarding newer accounting or a newly observed round.
+ * All operations require the caller's round lock. */
+struct pjx110_pcp_budget {
+    unsigned long long seen[2], used, revision;
+    int due;
+};
+static inline void pjx110_pcp_init(struct pjx110_pcp_budget *b)
+{
+    memset(b,0,sizeof(*b));
+    b->due=1;
+}
+static inline void pjx110_pcp_observe(struct pjx110_pcp_budget *b,
+                                     unsigned int group,
+                                     unsigned long long seq)
+{
+    if (group>=2 || b->seen[group]==seq) return;
+    b->seen[group]=seq;
+    b->revision++;
+    if (!b->due) {
+        b->due=1;
+        b->used=0;
+    }
+}
+static inline void pjx110_pcp_skip(struct pjx110_pcp_budget *b,
+                                  unsigned long long revision)
+{
+    if (b->due && b->revision==revision) {
+        b->due=0;
+        b->used=0;
+        b->revision++;
+    }
+}
+static inline int pjx110_pcp_account(struct pjx110_pcp_budget *b,
+                                    unsigned long long delta)
+{
+    if (!b->due || !delta) return 0;
+    b->revision++;
+    b->used=pjx110_charge(b->used,delta,PJX110_PCP_QUOTA_NS);
+    if (b->used<PJX110_PCP_QUOTA_NS) return 0;
+    b->due=0;
+    b->used=0;
+    return 1;
+}
+
 /* Serialize the pure state with a caller-owned lock.
  * Each full budget advances the cursor only if this queue is current.
  * Other queue charges are retained until their turn. */
