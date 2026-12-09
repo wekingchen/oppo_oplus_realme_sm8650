@@ -52,6 +52,37 @@ int main(void) {
     assert(pjx110_charge(2999999,~0ULL,PJX110_PCP_QUOTA_NS)==PJX110_PCP_QUOTA_NS);
     pjx110_round_init(&r);
     assert(r.sequence[0]==0 && r.sequence[1]==0);
+
+    struct pjx110_pcp_budget b;
+    unsigned long long stale;
+    pjx110_pcp_init(&b);
+    assert(b.due && b.used==0); /* first round is not skipped */
+    pjx110_pcp_observe(&b,0,0);
+    assert(!pjx110_pcp_account(&b,1000000));
+    stale=b.revision;
+    pjx110_pcp_observe(&b,1,1);
+    assert(b.due && b.used==1000000); /* group switch does not reset budget */
+    pjx110_pcp_skip(&b,stale);
+    assert(b.due && b.used==1000000);
+    stale=b.revision;
+    assert(!pjx110_pcp_account(&b,1000000));
+    pjx110_pcp_skip(&b,stale);
+    assert(b.due && b.used==2000000); /* stale scan cannot erase charge */
+    assert(pjx110_pcp_account(&b,1000000));
+    assert(!b.due && !b.used);
+    assert(!pjx110_pcp_account(&b,~0ULL));
+    pjx110_pcp_observe(&b,1,1);
+    assert(!b.due); /* same round cannot rearm */
+    pjx110_pcp_observe(&b,0,1);
+    assert(b.due && !b.used);
+    stale=b.revision;
+    pjx110_pcp_skip(&b,stale);
+    assert(!b.due);
+    pjx110_pcp_observe(&b,0,2);
+    assert(b.due);
+    assert(pjx110_pcp_account(&b,~0ULL)); /* saturation */
+    pjx110_pcp_init(&b);
+    assert(b.due && !b.used && !b.seen[0] && !b.seen[1]);
     return 0;
 }'''
         with tempfile.TemporaryDirectory() as t:
@@ -67,3 +98,14 @@ int main(void) {
         self.assertIn("pjx110_rounds.sequence[group]==seq",h)
         self.assertIn("pjx110_nonperiod(rq,rf,1)",h)
         self.assertIn("pjx110_nonperiod(rq,rf,0)",h)
+
+    def test_pcp_and_load_snapshot_integration(self):
+        h=(root/"runtime/pjx110-native-runtime.h").read_text()
+        self.assertIn("pjx110_pcp_init(&per_cpu(pjx110_pcp_budget,cpu));",h)
+        self.assertIn("pjx110_pcp_account(b,delta)",h)
+        self.assertIn("pjx110_pcp_observe(b,group,seq)",h)
+        self.assertIn("pjx110_pcp_skip(b,revision)",h)
+        f=h.split("static unsigned int pjx110_current_load(void)",1)[1].split("static void pjx110_idle_candidates",1)[0]
+        self.assertLess(f.index("raw_spin_trylock_irqsave"),f.index("pjx110_load_sampled"))
+        self.assertLess(f.index("load=pjx110_load_state"),f.index("raw_spin_unlock_irqrestore"))
+        self.assertIn("!time_after(jiffies,pjx110_load_jiffy+2)",f)
