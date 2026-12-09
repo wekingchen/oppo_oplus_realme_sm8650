@@ -79,6 +79,15 @@ for option in "${required[@]}"; do
   scripts/config --file "$cfg" --enable "$option"
 done
 # Do not change scheduler/resource limit options or weaken MODVERSIONS.
+# Unique /proc/version identity for later RAM-boot verification, without changing UTS_RELEASE.
+commit="$(git -C "$ROOT" rev-parse HEAD)"
+if [[ "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ && "${GITHUB_RUN_ATTEMPT:-}" =~ ^[0-9]+$ ]]; then
+  build_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+else
+  build_id="local-$(python3 -c 'import secrets; print(secrets.token_hex(6))')"
+fi
+export KBUILD_BUILD_USER=ace3pro
+export KBUILD_BUILD_HOST="ace3pro-${commit:0:12}-$build_id"
 make_args=(LLVM=1 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O=out)
 make "${make_args[@]}" gki_defconfig
 for option in "${required[@]}"; do
@@ -97,6 +106,8 @@ cp "$symvers" "$REPORT/vmlinux.symvers"
 cp out/arch/arm64/boot/Image "$REPORT/"
 make -s "${make_args[@]}" kernelrelease > "$REPORT/kernelrelease.txt"
 test "$(cat "$REPORT/kernelrelease.txt")" = "6.1.157-android14-11-o-g00d81d97d759"
+python3 "$ROOT/wekingchen/tools/temporary_boot_identity.py" manifest \
+  "$REPORT/Image" "$KBUILD_BUILD_HOST" "$REPORT/temporary-boot-identity.json"
 python3 "$ROOT/wekingchen/audit_abi.py" "$REPORT"
 regression_status=0
 python3 "$ROOT/wekingchen/audit_regression.py" "$REPORT" || regression_status=$?
@@ -105,5 +116,5 @@ python3 "$ROOT/wekingchen/audit_layout.py" "$REPORT" || layout_status=$?
 trust_status=0
 python3 "$ROOT/wekingchen/tools/audit_module_trust.py" --report "$REPORT" || trust_status=$?
 printf '%s\n' "common=$COMMON" "vendor=$VENDOR" "upstream=$UPSTREAM" "links=$LINKS" "repository_commit=$(git -C "$ROOT" rev-parse HEAD)" "root=none" "status=diagnostic-not-validated" > "$REPORT/provenance.txt"
-(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json abi-layout.json module-trust.json config-drift.json > SHA256SUMS)
+(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json abi-layout.json module-trust.json config-drift.json temporary-boot-identity.json > SHA256SUMS)
 if (( regression_status || layout_status || trust_status )); then exit 1; fi
