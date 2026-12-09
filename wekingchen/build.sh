@@ -84,6 +84,7 @@ for option in "${required[@]}"; do
   grep -qx "CONFIG_$option=y" out/.config || { echo "Missing CONFIG_$option=y"; exit 1; }
 done
 cp out/.config "$REPORT/kernel.config"
+python3 "$ROOT/wekingchen/audit_config_drift.py" "$REPORT"
 make -j"$(nproc)" "${make_args[@]}" Image
 symvers=out/vmlinux.symvers
 if [[ ! -s "$symvers" ]]; then symvers=out/Module.symvers; fi
@@ -103,5 +104,5 @@ python3 "$ROOT/wekingchen/audit_layout.py" "$REPORT" || layout_status=$?
 trust_status=0
 python3 "$ROOT/wekingchen/tools/audit_module_trust.py" --report "$REPORT" || trust_status=$?
 printf '%s\n' "common=$COMMON" "vendor=$VENDOR" "upstream=$UPSTREAM" "links=$LINKS" "repository_commit=$(git -C "$ROOT" rev-parse HEAD)" "root=none" "status=diagnostic-not-validated" > "$REPORT/provenance.txt"
-(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json abi-layout.json module-trust.json > SHA256SUMS)
+(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json abi-layout.json module-trust.json config-drift.json > SHA256SUMS)
 if (( regression_status || layout_status || trust_status )); then exit 1; fi
