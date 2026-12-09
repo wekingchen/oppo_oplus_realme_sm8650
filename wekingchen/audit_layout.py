@@ -98,10 +98,24 @@ def fingerprint_checks(structs, expected):
     checks=[]
     for item in expected:
         variants=structs.get(item["struct"],[])
-        digest=hashlib.sha256(json.dumps(variants,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        expected_extra=item.get("allowed_extra_members",[])
+        # Only the two explicitly declared SYSVIPC additions can be excluded.
+        # Require the entire member record exactly once, not merely its name.
+        extras_ok=True
+        normalized=[]
+        for v in variants:
+            members=list(v["members"])
+            for extra in expected_extra:
+                if members.count(extra)!=1:
+                    extras_ok=False
+                else:
+                    members.remove(extra)
+            normalized.append({**v,"members":members})
+        digest=hashlib.sha256(json.dumps(normalized,sort_keys=True,separators=(",",":")).encode()).hexdigest()
         sizes=[v["bytes"] for v in variants]
         checks.append({**item,"actual_sizes":sizes,"actual_sha256":digest,
-                       "match":sizes==[item["bytes"]] and digest==item["sha256"]})
+                       "allowed_extra_members_match":extras_ok,
+                       "match":extras_ok and sizes==[item["bytes"]] and digest==item["sha256"]})
     return checks
 
 def inspect(image, baseline):

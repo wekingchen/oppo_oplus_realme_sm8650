@@ -74,6 +74,40 @@
       "bytes": 40,
       "sha256": "84fef6b30d8e87bfe5e7bb6f35ba70b9c28c2ca8e750380a865ce3c87162abf6",
       "required_this_round": false
+    },
+    {
+      "struct": "task_struct",
+      "bytes": 4800,
+      "sha256": "e37d99aa819254273e6ba0bc99d8a1a2d54fed3fd47c086ae013688dd9716abb",
+      "required_this_round": true,
+      "allowed_extra_members": [
+        {
+          "name": "sysvsem",
+          "bit_offset": 29120,
+          "bit_width": 0,
+          "type": {
+            "kind": 4,
+            "name": "sysv_sem",
+            "bytes": 8
+          }
+        },
+        {
+          "name": "sysvshm",
+          "bit_offset": 29184,
+          "bit_width": 0,
+          "type": {
+            "kind": 4,
+            "name": "sysv_shm",
+            "bytes": 16
+          }
+        }
+      ]
+    },
+    {
+      "struct": "rq",
+      "bytes": 3840,
+      "sha256": "c85eb0e7565515a5d64a7df83d6ede535e668a081b49e11ea86cb3fedf920974",
+      "required_this_round": true
     }
   ]
 }

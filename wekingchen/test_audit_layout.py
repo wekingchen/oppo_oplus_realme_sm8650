@@ -32,3 +32,14 @@ class LayoutTests(unittest.TestCase):
         variant[0]["members"][0]["type"]["name"]="long"
         self.assertFalse(fingerprint_checks({"sample":variant},expected)[0]["match"])
         self.assertFalse(fingerprint_checks({},expected)[0]["match"])
+
+    def test_only_exact_sysvipc_member_can_be_excluded(self):
+        field={"name":"base","bit_offset":0,"bit_width":0,"type":{"kind":1,"name":"long","bytes":8}}
+        extra={"name":"sysvsem","bit_offset":64,"bit_width":0,"type":{"kind":4,"name":"sysv_sem","bytes":8}}
+        v=[{"bytes":16,"members":[field]}]
+        digest=hashlib.sha256(json.dumps(v,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        expected=[{"struct":"sample","bytes":16,"sha256":digest,"required_this_round":True,"allowed_extra_members":[extra]}]
+        self.assertTrue(fingerprint_checks({"sample":[{"bytes":16,"members":[field,extra]}]},expected)[0]["match"])
+        self.assertFalse(fingerprint_checks({"sample":v},expected)[0]["match"])
+        self.assertFalse(fingerprint_checks({"sample":[{"bytes":16,"members":[field,{**extra,"bit_offset":32}]}]},expected)[0]["match"])
+        self.assertFalse(fingerprint_checks({"sample":[{"bytes":16,"members":[field,extra,extra]}]},expected)[0]["match"])
