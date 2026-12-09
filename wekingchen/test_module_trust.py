@@ -42,9 +42,20 @@ class ModuleTrustTests(unittest.TestCase):
             "CONFIG_SYSTEM_TRUSTED_KEYRING=y",'CONFIG_SYSTEM_TRUSTED_KEYS="certs/pjx110-stock-module.pem"'])
         rows=sorted(m.REQUIRED)
         pin=m.digest(("\n".join(rows)+"\n").encode())
-        with patch.object(m,"image_region",return_value=cert),patch.object(m,"fixed_table",return_value=rows),patch.object(m,"PROTECTED_PIN",pin):
+        with patch.object(m,"image_region",return_value=cert),patch.object(m,"fixed_table",return_value=rows),patch.object(m,"PROTECTED_PIN",pin),patch.object(m,"UNPROTECTED_PIN",pin):
             self.assertEqual(m.check_regions(b"",[],cfg)["module_trust_gate"],"PASS")
             r=m.check_regions(b"",[],cfg.replace("CONFIG_MODULE_SIG_PROTECT=y",""))
             self.assertEqual(r["module_trust_gate"],"BLOCKED")
-        with patch.object(m,"image_region",return_value=b"\x30\x01A"),patch.object(m,"fixed_table",return_value=rows),patch.object(m,"PROTECTED_PIN",pin):
+        with patch.object(m,"image_region",return_value=b"\x30\x01A"),patch.object(m,"fixed_table",return_value=rows),patch.object(m,"PROTECTED_PIN",pin),patch.object(m,"UNPROTECTED_PIN",pin):
             self.assertEqual(m.check_regions(b"",[],cfg)["module_trust_gate"],"BLOCKED")
+
+    def test_allowed_list_drift_is_blocked_even_with_required_subset(self):
+        cert=m.checked_pem()
+        rows=sorted(m.REQUIRED)
+        pin=m.digest(("\n".join(rows)+"\n").encode())
+        cfg="\n".join(["CONFIG_MODULE_SIG=y","CONFIG_MODULE_SIG_PROTECT=y",
+            "CONFIG_SYSTEM_TRUSTED_KEYRING=y",'CONFIG_SYSTEM_TRUSTED_KEYS="certs/pjx110-stock-module.pem"'])
+        with patch.object(m,"image_region",return_value=cert),patch.object(m,"fixed_table",side_effect=[rows,sorted(rows+["unexpected"])]),patch.object(m,"PROTECTED_PIN",pin),patch.object(m,"UNPROTECTED_PIN",pin):
+            r=m.check_regions(b"",[],cfg)
+            self.assertEqual(r["module_trust_gate"],"BLOCKED")
+            self.assertIn("audited candidate GKI allowed import table changed",r["issues"])

@@ -63,3 +63,5 @@ adb shell cat /proc/modules
 第十八轮静态基线：16/16 CRC、15610导出、17种既有结构门禁、原厂公开证书实际编入通过；离线再匹配29种直接成员布局（未来构建要求46种），新增完整config指纹。完整模块采集仍是交付阻塞：Windows platform-tools内执行 collect-pjx110-full-modules.cmd，获得两目录和哈希，不上传私人文件、不刷写、不重启。开发端 audit_module_inventory.py 严格核对，不将文件名匹配当作模块二进制一致。运行与刷写门禁仍 BLOCKED。
 
 完整模块采集已完成（493/493设备SHA256，合并vendor_boot后636不同模块，626实际加载名称全部覆盖，35119版本依赖零错误，60签名验签通过）；见 `abi/pjx110-full-module-evidence.json`。默认全库审计仍会拦截原厂两个zsmalloc替代提供者，显式 `--loaded-names` 区分已采加载集合。用户只读采集统一使用直接CMD+ADB命令，不要求运行下载脚本。运行门禁不变。
+
+加载权限复审：626实际加载名称的118项namespace和14项unsigned→signed GKI访问均匹配，所有license声明GPL兼容。新增 `tools/audit_module_permissions.py` 离线复验及8775项候选允许表指纹门禁，保持保护策略，不代表实际加载通过。

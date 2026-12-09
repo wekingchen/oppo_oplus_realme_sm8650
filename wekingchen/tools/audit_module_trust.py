@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CERT = ROOT / "trust/pjx110-stock-module.pem"
 PIN = "57d3a40bdf817c23e966cb734aeef05e6fe95c6951c9ddc5487e88931c8b495e"
 PROTECTED_PIN = "e365918b88b27e3cc95836a0c92e64f8b9bd48deae62af8644e6218a4b95f907"
+UNPROTECTED_PIN = "1fc745bd6da20b68b6040f3249ef75e04bfd5b7f237e0fa639b57a07066f6f19"
 REQUIRED = frozenset("""arc4_crypt arc4_setkey rfkill_alloc rfkill_blocked
 rfkill_destroy rfkill_find_type rfkill_get_led_trigger_name rfkill_init_sw_state
 rfkill_pause_polling rfkill_register rfkill_resume_polling rfkill_set_hw_state_reason
@@ -106,6 +107,7 @@ def check_regions(data,records,config):
     protected=fixed_table(data,records,"gki_protected_exports_symbols")
     unprotected=fixed_table(data,records,"gki_unprotected_symbols")
     protected_hash=digest(("\n".join(protected)+"\n").encode())
+    unprotected_hash=digest(("\n".join(unprotected)+"\n").encode())
     cfg=set(config.splitlines())
     required_cfg={"CONFIG_MODULE_SIG=y","CONFIG_MODULE_SIG_PROTECT=y",
                   "CONFIG_SYSTEM_TRUSTED_KEYRING=y",
@@ -115,6 +117,8 @@ def check_regions(data,records,config):
         issues.append("verified stock public module certificate missing or duplicated")
     if protected_hash!=PROTECTED_PIN:
         issues.append("stock GKI protected export table changed")
+    if unprotected_hash!=UNPROTECTED_PIN:
+        issues.append("audited candidate GKI allowed import table changed")
     if not REQUIRED<=set(protected) or not REQUIRED<=set(unprotected):
         issues.append("required signed-module exports or permitted imports absent")
     if not required_cfg<=cfg:
@@ -125,7 +129,7 @@ def check_regions(data,records,config):
             "protected_count":len(protected),
             "protected_sha256":protected_hash,
             "unprotected_count":len(unprotected),
-            "unprotected_sha256":digest(("\n".join(unprotected)+"\n").encode()),
+            "unprotected_sha256":unprotected_hash,
             "required_protected_count":len(REQUIRED),
             "issues":issues,"flash_allowed":False,
             "scope":"static built-in trust anchor and GKI tables; not runtime signature acceptance"}
