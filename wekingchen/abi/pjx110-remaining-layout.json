@@ -1,0 +1,65 @@
+{
+  "stock_btf_sha256": "0046d06e8dca121f4daabb67f073db89175b7c7c334975c74924000689f7944d",
+  "scope": "Direct-member BTF fingerprints only; no proof of initialization, CPU policy, queue semantics or minidump metadata version",
+  "structures": [
+    {
+      "struct": "md_info_t",
+      "bytes": 2800,
+      "sha256": "b68662025833ebe13063d731f47fd0a040c97b1dc0e5dc6e1743ed4d61c71d06"
+    },
+    {
+      "struct": "md_meta_t",
+      "bytes": 104,
+      "sha256": "3c95630306e879c81938a7a4cdaedc5bf51d3e1a736375a184db55715d403623"
+    },
+    {
+      "struct": "kernel_info_t",
+      "bytes": 2696,
+      "sha256": "9b5d32ff2998d9045c2730d9ed9148f4acf982e7ae5709b9216ef544f4128ae8"
+    },
+    {
+      "struct": "meta_desc_t",
+      "bytes": 64,
+      "sha256": "2c2354695e7dce0c8900b168ccf7ba34ffd87854c8549cc4527ecc1825d08c80"
+    },
+    {
+      "struct": "hmbird_switch_t",
+      "bytes": 32,
+      "sha256": "ef750e4c5f9ec65d92d59bf23f43839fdc212e059f84d97f92a40943ac16e24b"
+    },
+    {
+      "struct": "panic_snapshot_t",
+      "bytes": 976,
+      "sha256": "1cd6707852bcaaae491ff6fa8824a7104cd51d3e7be88e1da3bcd9ae05cb3402"
+    },
+    {
+      "struct": "snap_misc_t",
+      "bytes": 128,
+      "sha256": "874a83d8d5faaa12d056345884e40c14486e6b42cd2a992fd135f3b9f9be0e12"
+    },
+    {
+      "struct": "ko_info_t",
+      "bytes": 0,
+      "sha256": "37bfd9ef88c71379a629ccfdd2a93c07975c582d35a5efeafdb47401790dbcfa"
+    },
+    {
+      "struct": "scx_sched_rq_stats",
+      "bytes": 48,
+      "sha256": "0926d1d66195c69e40727ecb9644bb58f885cfcc1b8a50bf2ff548bdb453b8c5"
+    },
+    {
+      "struct": "scx_iso_masks",
+      "bytes": 40,
+      "sha256": "84fef6b30d8e87bfe5e7bb6f35ba70b9c28c2ca8e750380a865ce3c87162abf6"
+    }
+  ],
+  "remaining_interfaces": [
+    "iso_masks",
+    "scx_get_md_info",
+    "__tracepoint_android_vh_get_util",
+    "__tracepoint_android_vh_check_preempt_curr_scx",
+    "__tracepoint_android_vh_scx_cpu_exclusive",
+    "__tracepoint_android_vh_scx_consume_dsq_allowed"
+  ],
+  "flash_allowed": false
+}
