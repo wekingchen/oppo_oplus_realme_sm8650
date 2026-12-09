@@ -97,8 +97,7 @@ static int pjx110_native_set(bool enable)
             ret=-EAGAIN;
             goto out;
         }
-        if (READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&
-            scx_ops_enable_state()==SCX_OPS_ENABLED) goto out;
+        if (pjx110_active()) goto out;
         if (scx_ops_enable_state()!=SCX_OPS_DISABLED) {
             ret=-EBUSY;
             goto out;
@@ -120,6 +119,10 @@ static int pjx110_native_set(bool enable)
              * Do not report success; use the common asynchronous exit.
              * The control mutex is never acquired by the disable worker. */
             pjx110_provider_failed();
+            ret=-EAGAIN;
+        } else if (!pjx110_active()) {
+            /* An error can be latched before the disable worker changes
+             * the visible scheduler enable state. Do not report success. */
             ret=-EAGAIN;
         }
     } else if (READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE) {
