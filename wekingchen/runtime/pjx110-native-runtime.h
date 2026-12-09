@@ -17,6 +17,11 @@ static_assert(sizeof(struct scx_iso_masks)==40);
 
 static struct scx_dispatch_q pjx110_gdsqs[PJX110_GLOBAL_COUNT];
 static DEFINE_PER_CPU(struct scx_dispatch_q, pjx110_pcp);
+enum pjx110_owner { PJX_OWNER_NONE, PJX_OWNER_BPF, PJX_OWNER_NATIVE };
+/* Outer control mutex serializes registration and userspace commands.
+ * The asynchronous disable worker must NEVER take this mutex. */
+static DEFINE_MUTEX(pjx110_control_lock);
+static enum pjx110_owner pjx110_owner;
 static bool pjx110_requested __ro_after_init;
 static bool pjx110_topology_ok __ro_after_init;
 static struct md_info_t *pjx110_md;
@@ -34,7 +39,8 @@ early_param("pjx110.native_dsq", pjx110_native_param);
 
 static bool pjx110_active(void)
 {
-    return pjx110_requested && pjx110_topology_ok &&
+    return READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&
+           pjx110_requested && pjx110_topology_ok &&
            scx_ops_enable_state()==SCX_OPS_ENABLED &&
            atomic_read(&ext_module_loaded) &&
            !SCX_HAS_OP(enqueue) && !SCX_HAS_OP(dispatch);
@@ -99,7 +105,7 @@ static struct scx_dispatch_q *pjx110_task_dsq(struct task_struct *p)
         return &scx_dsq_global;
     pinned=p->nr_cpus_allowed==1 || is_migration_disabled(p);
     if (pinned)
-        cpu=cpumask_first(p->cpus_ptr);
+        cpu=is_migration_disabled(p) ? task_cpu(p) : cpumask_first(p->cpus_ptr);
 #ifdef CONFIG_CGROUP_SCHED
     if (p->sched_task_group && p->sched_task_group->css.cgroup)
         group=READ_ONCE(p->sched_task_group->scx_deadline_idx);
@@ -245,7 +251,13 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
             }
         }
     }
-    return READ_ONCE(pcp->nr) && consume_dispatch_q(rq,rf,pcp);
+    if (READ_ONCE(pcp->nr) && consume_dispatch_q(rq,rf,pcp)) return true;
+    /* An offline PCP can contain work whose affinity changed. Existing
+     * consume_dispatch_q still enforces migration and affinity rules. */
+    for_each_possible_cpu(i)
+        if (i!=cpu && !cpu_active(i) && READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
+            consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
+    return false;
 }
 
 /* Page-backed real Minidump data; the stock getter returns 4096 bytes, not

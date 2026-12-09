@@ -53,3 +53,5 @@ adb shell cat /proc/modules
 原厂执行逻辑证据：`tools/stock_image_symbols.py` 离线检查未修补原厂 boot 或解压 Image，默认要求已采集的BTF指纹与release一致，输出选定调度函数的镜像相对偏移及代码范围。开发者执行；用户无需安装Python，无需重新开机。不要上传APatch修改后的boot。
 
 静态验收证据见 `abi/pjx110-run15-evidence.json`。`symbol_gate` 与 `config_gate` 独立显示，综合 targeted_gate 不放宽。未实现原厂运行行为前，构建成功和 CRC 100% 均不构成刷机许可。
+
+运行阶段：新增独立诊断 native SCX 控制入口（默认不存在/关闭），复用现有 SCX 启停状态机、区分 BPF 与 native owner、检查队列清空。它不是原厂 scx_enable 的完整协议；只用于后续开发验证，不作为用户操作入口。原厂调度策略和真机门禁仍 BLOCKED。
