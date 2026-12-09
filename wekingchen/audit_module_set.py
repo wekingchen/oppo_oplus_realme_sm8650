@@ -2,6 +2,7 @@
 """Offline ARM64 vendor module ABI audit. No images or device data uploaded."""
 import argparse
 import collections
+import hashlib
 import json
 import struct
 from pathlib import Path
@@ -57,14 +58,18 @@ def audit(root, symvers):
     for l in symvers.read_text().splitlines():
         v = l.split()
         if len(v)>=4 and v[2]=='vmlinux':
+            if v[1] in kernel:
+                raise ValueError(f'duplicate kernel export {v[1]}')
             kernel[v[1]]=int(v[0],16)
     if not kernel:
         raise ValueError('no vmlinux exports')
     modules, providers = {}, collections.defaultdict(list)
+    hashes = {}
     for p in sorted(root.rglob('*.ko')):
         k = p.relative_to(root).as_posix()
         ins, outs = elf(p)
         modules[k]=ins
+        hashes[k]=hashlib.sha256(p.read_bytes()).hexdigest()
         for s,c in outs.items():
             providers[s].append((k,c))
     if not modules:
@@ -85,7 +90,16 @@ def audit(root, symvers):
             counts[state]+=1
             if state not in ('kernel_match','module_match'):
                 issues.append({'module':mod,'symbol':s,'expected':f'0x{c:08x}', 'state':state,'kernel_crc':f'0x{kernel[s]:08x}' if s in kernel else None,'providers':[(p,f'0x{v:08x}') for p,v in peers]})
-    return {'module_count':len(modules),'kernel_exports':len(kernel),'counts':dict(counts),'issues':issues,'flash_allowed':False}
+    # Also reject duplicate providers even when no audited module imports the symbol.
+    collisions = [{"symbol":s,"kernel_provider":s in kernel,
+                   "module_providers":[p for p,_ in peers]}
+                  for s,peers in sorted(providers.items())
+                  if peers and (s in kernel or len(peers)>1)]
+    fingerprint=hashlib.sha256(''.join(f'{hashes[k]}  {k}\n' for k in sorted(hashes)).encode()).hexdigest()
+    return {'module_count':len(modules),'kernel_exports':len(kernel),'counts':dict(counts),
+            'issues':issues,'provider_collisions':collisions,'module_inventory_sha256':fingerprint,
+            'module_crc_gate':'PASS' if not issues and not collisions else 'BLOCKED',
+            'flash_allowed':False}
 
 
 def main():
@@ -99,7 +113,7 @@ def main():
     if args.output:
         args.output.write_text(s)
     print(s)
-    return int(bool(r['issues']))
+    return int(r['module_crc_gate'] != 'PASS')
 
 if __name__=='__main__':
     raise SystemExit(main())

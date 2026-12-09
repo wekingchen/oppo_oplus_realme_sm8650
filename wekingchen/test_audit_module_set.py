@@ -23,5 +23,26 @@ class ModuleSetTests(unittest.TestCase):
             p.write_bytes(b'not ELF')
             with self.assertRaises(ValueError):
                 elf(p)
+    def test_unused_provider_collision_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)
+            (p/"a.ko").touch()
+            (p/"b.ko").touch()
+            (p/"symvers").write_text("0x01 core vmlinux EXPORT_SYMBOL\n")
+            def fake(path):
+                return ({},{"unused":2,"core":1}) if path.name=="a.ko" else ({},{"unused":2})
+            with patch("audit_module_set.elf",side_effect=fake):
+                r=audit(p,p/"symvers")
+            self.assertEqual(r["issues"],[])
+            self.assertEqual(r["module_crc_gate"],"BLOCKED")
+            self.assertEqual({x["symbol"] for x in r["provider_collisions"]},{"core","unused"})
+            self.assertFalse(r["flash_allowed"])
+    def test_duplicate_kernel_export_fails(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)
+            (p/"a.ko").touch()
+            (p/"symvers").write_text("0x01 core vmlinux EXPORT_SYMBOL\n"*2)
+            with self.assertRaises(ValueError):
+                audit(p,p/"symvers")
 if __name__=='__main__':
     unittest.main()

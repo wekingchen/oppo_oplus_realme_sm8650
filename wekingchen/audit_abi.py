@@ -15,8 +15,8 @@ def inspect(report, baseline):
         fields = line.split()
         if len(fields) >= 4 and fields[2] == "vmlinux":
             key, crc = fields[1], int(fields[0], 16)
-            if key in sym and sym[key] != crc:
-                raise ValueError(f"conflicting CRCs for {key}")
+            if key in sym:
+                raise ValueError(f"duplicate kernel export {key}")
             sym[key] = crc
     release = (report / "kernelrelease.txt").read_text().strip()
     config_issues = {k: {"expected": v, "actual": cfg.get(k, "n")}
@@ -29,8 +29,15 @@ def inspect(report, baseline):
             elif sym[name] != int(expected, 16):
                 mismatched.setdefault(module, {})[name] = {"expected": expected, "actual": f"0x{sym[name]:08x}"}
     duplicate = "test_task_ux" in sym
-    passed = not (missing or mismatched or config_issues or duplicate or release != baseline["kernelrelease"])
-    return {"targeted_gate": "PASS" if passed else "BLOCKED", "flash_allowed": False,
+    symbol_ok = not (missing or mismatched or duplicate or release != baseline["kernelrelease"])
+    config_ok = not config_issues
+    passed = symbol_ok and config_ok
+    return {"targeted_gate": "PASS" if passed else "BLOCKED",
+            "symbol_gate": "PASS" if symbol_ok else "BLOCKED",
+            "config_gate": "PASS" if config_ok else "BLOCKED",
+            "expected_symbol_count": sum(len(s) for s in baseline["modules"].values()),
+            "matched_symbol_count": sum(len(s) for s in baseline["modules"].values()) - sum(map(len,missing.values())) - sum(map(len,mismatched.values())),
+            "flash_allowed": False,
             "scope": "targeted known gaps only; full vendor module/structure/runtime checks still required",
             "expected_release": baseline["kernelrelease"], "actual_release": release,
             "config_issues": config_issues, "missing": missing, "crc_mismatches": mismatched,

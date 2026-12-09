@@ -1,0 +1,36 @@
+{
+  "reference_run": 48236430532,
+  "reference_commit": "21d9349736edf139e7087fab3f863dc94926f31d",
+  "artifact_id": 16253323464,
+  "artifact_sha256": "8fa2feb3d73fe3bbc0fe94509321b1b35c80e661adb7acd15ce5282c5ed64c42",
+  "export_count": 15610,
+  "export_fingerprint": "2ca9b795ff8ecf35fcef4b450b164e2c0b7b5fd78389c41972f8101551cbe232",
+  "known_target_symbols": {
+    "matched": 16,
+    "expected": 16,
+    "missing": 0,
+    "crc_mismatch": 0
+  },
+  "layout": {
+    "direct_member_structures_matched": 17,
+    "selected_offsets_matched": 6
+  },
+  "stock_vendor_boot_sha256": "8c6bddb777815882e6ff3cc7a52e15459985e480fcc2cef5b64bfe9c577d876d",
+  "audited_modules": {
+    "scope": "484 vendor_boot modules and 2 system_dlkm modules (rfkill, libarc4); not all vendor_dlkm or the complete device",
+    "count": 486,
+    "inventory_sha256": "49709c4edb973623c858643ae968deca373f8f1b3b1d78d5ad5323ff6a739a42",
+    "versioned_imports": 24091,
+    "kernel_match": 21649,
+    "module_match": 2442,
+    "issues": 0
+  },
+  "config_gate": "BLOCKED",
+  "runtime_gate": "BLOCKED",
+  "flash_allowed": false,
+  "notes": [
+    "CONFIG_HMBIRD_SCHED is disabled while CONFIG_SLIM_SCHED is enabled",
+    "stock ext_ctrl and scx_enable control ownership and full lifecycle not ported; new routing remains off by default",
+    "No true target boot or DroidSpaces validation"
+  ]
+}
