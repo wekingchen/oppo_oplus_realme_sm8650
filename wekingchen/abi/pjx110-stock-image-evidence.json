@@ -116,5 +116,12 @@
     "normalization": "vendor util * 100 / per_cpu cpu_scale",
     "comparison": "strict > high and < low; both groups low close rescue",
     "scope": "diagnostic sampling and preference only; no mask mutation or full stock quota/rescue policy"
+  },
+  "diagnostic_preflight": {
+    "run": 48243793933,
+    "commit": "160beff16bc0bdf6b4eeea0e091973a296bf235c",
+    "tests_passed": 53,
+    "upstream_entries_unchanged": 41,
+    "scope": "native lifecycle, SCX rq initialization, WALT sampling and strict patch chain; runtime unvalidated"
   }
 }
