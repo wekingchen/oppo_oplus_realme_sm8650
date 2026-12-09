@@ -72,6 +72,7 @@ static bool pjx110_active(void)
     return READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&
            pjx110_requested && pjx110_topology_ok &&
            scx_ops_enable_state()==SCX_OPS_ENABLED &&
+           atomic_read(&scx_exit_type)==SCX_EXIT_NONE &&
            pjx110_vendor_ready() &&
            !SCX_HAS_OP(enqueue) && !SCX_HAS_OP(dispatch);
 }
