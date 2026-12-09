@@ -61,3 +61,5 @@ adb shell cat /proc/modules
 模块信任链：第十七轮原厂 rfkill/libarc4 签名实际验证揭示候选缺原厂公钥。固定公开证书DER SHA256 57d3a40bdf817c23e966cb734aeef05e6fe95c6951c9ddc5487e88931c8b495e，以正常 SYSTEM_TRUSTED_KEYS 编入，保留签名、MODVERSIONS、GKI保护；`module-trust.json` 检查实际Image证书和保护列表。仅静态诊断，不表示完整签名加载或真机通过。native provider失效时通过原有SCX异步错误退出路径回退。
 
 第十八轮静态基线：16/16 CRC、15610导出、17种既有结构门禁、原厂公开证书实际编入通过；离线再匹配29种直接成员布局（未来构建要求46种），新增完整config指纹。完整模块采集仍是交付阻塞：Windows platform-tools内执行 collect-pjx110-full-modules.cmd，获得两目录和哈希，不上传私人文件、不刷写、不重启。开发端 audit_module_inventory.py 严格核对，不将文件名匹配当作模块二进制一致。运行与刷写门禁仍 BLOCKED。
+
+完整模块采集已完成（493/493设备SHA256，合并vendor_boot后636不同模块，626实际加载名称全部覆盖，35119版本依赖零错误，60签名验签通过）；见 `abi/pjx110-full-module-evidence.json`。默认全库审计仍会拦截原厂两个zsmalloc替代提供者，显式 `--loaded-names` 区分已采加载集合。用户只读采集统一使用直接CMD+ADB命令，不要求运行下载脚本。运行门禁不变。

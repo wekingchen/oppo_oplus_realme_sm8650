@@ -1,0 +1,56 @@
+{
+  "candidate_run": 48252242721,
+  "candidate_commit": "36421054d6035f6034759d662b941c6af0ec8e40",
+  "candidate_image_sha256": "faa5269f2df0d07c7956c3b0e2e7c37f1290c94fae853390cebf32ba7037109e",
+  "partition_sha256_matches": {
+    "vendor_dlkm": 433,
+    "system_dlkm": 60
+  },
+  "vendor_boot_modules": 484,
+  "unique_modules": 636,
+  "loaded_names": 626,
+  "loaded_uncovered": [],
+  "same_name_distinct_bytes": 0,
+  "inventory_sha256": "9f8d8327d2316d0393c7f6b521aa0ad5e2569871ee0e02cb047d45f608b40b33",
+  "loaded_name_sha256": "823cfdeb7e8fadd865db308187dd491667d9666bd7963eb49b39cb43eb982f46",
+  "all_file_counts": {
+    "kernel_match": 32186,
+    "module_match": 4348,
+    "ambiguous_equal_crc": 20
+  },
+  "all_file_provider_collision_count": 10,
+  "alternate_providers": [
+    "zsmalloc",
+    "oplus_bsp_zsmalloc"
+  ],
+  "loaded_provider": "oplus_bsp_zsmalloc",
+  "loaded_counts": {
+    "kernel_match": 31008,
+    "module_match": 4111
+  },
+  "loaded_issues": [],
+  "loaded_provider_collisions": [],
+  "signed_modules": 60,
+  "signature_verified": 60,
+  "loaded_signed_modules": 54,
+  "signature_verification": "OpenSSL CMS binary detached verification using -nointern -certfile and -CAfile, stock DER extracted by matching pinned SHA256 from actual candidate Image",
+  "stock_cert_sha256": "57d3a40bdf817c23e966cb734aeef05e6fe95c6951c9ddc5487e88931c8b495e",
+  "module_struct_bytes": 1088,
+  "vermagic_suffix": "SMP preempt mod_unload modversions aarch64",
+  "unversioned_global_or_weak_undefined": 0,
+  "not_loaded": [
+    "can_bcm",
+    "can_gw",
+    "can_raw",
+    "ipclite_test",
+    "kheaders",
+    "llcc_perfmon",
+    "qca_cld3_peach",
+    "qca_cld3_qca6750",
+    "zram",
+    "zsmalloc"
+  ],
+  "scope": "Offline ELF/version audit of recovered files and captured names, not proof of runtime loaded-byte identity, namespace enforcement, arbitrary alternate load sets or actual kernel module acceptance",
+  "flash_allowed": false,
+  "runtime_gate": "BLOCKED"
+}

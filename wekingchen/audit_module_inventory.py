@@ -17,9 +17,11 @@ def manifest(text):
     entries={}
     for line in text.splitlines():
         if not line.strip(): continue
-        m=re.fullmatch(r"([0-9a-f]{64})  ?/?(vendor_dlkm|system_dlkm)/lib/modules/([A-Za-z0-9_.+-]+\.ko)",line.strip())
+        m=re.fullmatch(r"([0-9a-f]{64})  ?/?(vendor_dlkm|system_dlkm)/lib/modules/((?:[A-Za-z0-9_.+-]+/)*[A-Za-z0-9_.+-]+\.ko)",line.strip())
         if not m: raise ValueError("unexpected device manifest line")
         h,part,name=m.groups()
+        if any(c in (".","..") for c in name.split("/")):
+            raise ValueError("unsafe relative module path")
         rel=f"{part}/{name}"
         if rel in entries: raise ValueError("duplicate device manifest path")
         entries[rel]=h

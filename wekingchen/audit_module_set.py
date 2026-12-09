@@ -53,7 +53,7 @@ def elf(path):
     return imports,exports
 
 
-def audit(root, symvers):
+def audit(root, symvers, loaded_names=None):
     kernel = {}
     for l in symvers.read_text().splitlines():
         v = l.split()
@@ -65,7 +65,27 @@ def audit(root, symvers):
         raise ValueError('no vmlinux exports')
     modules, providers = {}, collections.defaultdict(list)
     hashes = {}
-    for p in sorted(root.rglob('*.ko')):
+    # Loaded-set mode requires a uniquely identified provider for every
+    # requested name; identical copies count once, variants fail closed.
+    paths = sorted(root.rglob('*.ko'))
+    if loaded_names is not None:
+        wanted = {n.removesuffix('.ko').replace('-', '_') for n in loaded_names}
+        if not wanted:
+            raise ValueError('empty loaded module set')
+        selected = {}
+        for p in paths:
+            name = p.stem.replace('-', '_')
+            if name not in wanted:
+                continue
+            if name in selected:
+                if hashlib.sha256(p.read_bytes()).digest() != hashlib.sha256(selected[name].read_bytes()).digest():
+                    raise ValueError('different binaries for loaded name '+name)
+            else:
+                selected[name] = p
+        if wanted != selected.keys():
+            raise ValueError('missing loaded modules: '+', '.join(sorted(wanted-selected.keys())))
+        paths = sorted(selected.values())
+    for p in paths:
         k = p.relative_to(root).as_posix()
         ins, outs = elf(p)
         modules[k]=ins
@@ -97,6 +117,7 @@ def audit(root, symvers):
                   if peers and (s in kernel or len(peers)>1)]
     fingerprint=hashlib.sha256(''.join(f'{hashes[k]}  {k}\n' for k in sorted(hashes)).encode()).hexdigest()
     return {'module_count':len(modules),'kernel_exports':len(kernel),'counts':dict(counts),
+            'scope':'captured_loaded_names' if loaded_names is not None else 'all_supplied_files',
             'issues':issues,'provider_collisions':collisions,'module_inventory_sha256':fingerprint,
             'module_crc_gate':'PASS' if not issues and not collisions else 'BLOCKED',
             'flash_allowed':False}
@@ -107,8 +128,9 @@ def main():
     p.add_argument('module_dir',type=Path)
     p.add_argument('symvers',type=Path)
     p.add_argument('--output',type=Path)
+    p.add_argument('--loaded-names',type=Path,help='audit an explicit captured /proc/modules name set; never infer from equal CRCs')
     args=p.parse_args()
-    r=audit(args.module_dir,args.symvers)
+    r=audit(args.module_dir,args.symvers,args.loaded_names.read_text().split() if args.loaded_names else None)
     s=json.dumps(r,indent=2)+'\n'
     if args.output:
         args.output.write_text(s)
