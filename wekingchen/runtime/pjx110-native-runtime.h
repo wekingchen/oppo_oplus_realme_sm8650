@@ -282,6 +282,29 @@ static void pjx110_account_runtime(struct rq *rq,struct task_struct *p,u64 delta
         p->scx->slice=0;
 }
 
+/* Selection-time snapshot: the stock idle eligibility is dynamic, the
+ * factory group masks are not. Stale/missing utilization closes rescue.
+ * This is a preference for direct idle dispatch, not a hard affinity mask. */
+static unsigned int pjx110_current_load(void)
+{
+    unsigned int load=READ_ONCE(pjx110_load_state);
+    if (time_after(jiffies,READ_ONCE(pjx110_load_jiffy)+2))
+        return 0;
+    return load;
+}
+
+static void pjx110_idle_candidates(struct task_struct *p,cpumask_t *out)
+{
+    unsigned int load=pjx110_current_load();
+    int cpu;
+    cpumask_and(out,p->cpus_ptr,cpu_active_mask);
+    if (!pjx110_active() || p->nr_cpus_allowed==1 ||
+        is_migration_disabled(p)) return;
+    for_each_cpu(cpu,out)
+        if (!pjx110_idle_candidate(load,pjx110_cpu_class(cpu)))
+            cpumask_clear_cpu(cpu,out);
+}
+
 static bool pjx110_misfit(struct rq *rq,struct task_struct *p,
                           struct scx_dispatch_q *dsq)
 {
@@ -417,11 +440,7 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
             if (i!=cpu && READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
                 pjx110_expired(&per_cpu(pjx110_pcp,i),PJX110_PCP_DEADLINE_MS) &&
                 consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
-    load=READ_ONCE(pjx110_load_state);
-    /* Do not retain a rescue preference across a long tickless interval.
-     * Two ticks is a diagnostic freshness bound, not a stock constant. */
-    if (time_after(jiffies,READ_ONCE(pjx110_load_jiffy)+2))
-        load=0;
+    load=pjx110_current_load();
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,0,&period);
     trace_android_vh_scx_consume_dsq_allowed(rq,rf,1,&nonperiod);
     if (READ_ONCE(pcp->nr) &&
@@ -430,10 +449,10 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
     if (cls!=PJX_EXCLUSIVE && cls!=PJX_INVALID) {
         if (period==1 && pjx110_range(rq,rf,0,PJX110_PERIOD_END)) return true;
         if (nonperiod==1) {
-            /* Conservative experimental nonperiod ordering. The stock
-             * dynamic cluster rescue and round/quota state are NOT restored.
-             * Prefer stock cluster order but retain eligible cross-cluster
-             * progress; do not invent a load-control decision. */
+            /* Prefer the requested stock rescue group and measured
+             * quota cursor; retain eligible cross-cluster progress.
+             * Direct idle selection is filtered separately. This is
+             * deliberately not a hard stock isolation boundary. */
             if (cls==PJX_LITTLE ||
                 (cls==PJX_PARTIAL &&
                  (load & (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|
@@ -531,10 +550,15 @@ static int pjx110_panic(struct notifier_block *nb,unsigned long action,void *unu
     misc.parctrl_low_ratio_l=PJX110_LITTLE_LOW;
     misc.isoctrl_high_ratio=PJX110_PARTIAL_HIGH;
     misc.isoctrl_low_ratio=PJX110_PARTIAL_LOW;
-    /* Diagnostic rescue state is real; isolate_ctrl is not implemented
-     * as a mask mutation, so leave that field unavailable. */
-    if (READ_ONCE(pjx110_load_state)&PJX110_LOAD_VALID)
-        misc.partial_enable=!!(READ_ONCE(pjx110_load_state)&PJX110_LOAD_RESCUE);
+    /* Record actual eligibility state used by direct idle selection.
+     * No claim that all stock isolation/rescue dispatch rules are ported. */
+    {
+        unsigned int load=pjx110_current_load();
+        if (load&PJX110_LOAD_VALID) {
+            misc.partial_enable=!!(load&PJX110_LOAD_RESCUE);
+            misc.isolate_ctrl=!!(load&PJX110_LOAD_ISOLATE);
+        }
+    }
     misc.snap_jiffies=jiffies;
     misc.snap_time=sched_clock();
     pjx110_md_snapshot(pjx110_md,q,PJX110_GLOBAL_COUNT,r,scx,PJX110_MD_CPU_SLOTS,&misc);

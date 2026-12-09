@@ -20,13 +20,14 @@ class NativeControlTests(unittest.TestCase):
             self.assertIn("ret = -ECANCELED;",p.read_text())
             h=(d/"kernel/sched/pjx110-native-control.h").read_text()
             self.assertIn('proc_create("pjx110_native_enable",0600',h)
-            self.assertIn("capable(CAP_SYS_ADMIN)",h)
+            self.assertIn("ns_capable(&init_user_ns,CAP_SYS_ADMIN)",h)
             self.assertIn("!pjx110_requested || !pjx110_topology_ok",h)
             self.assertIn("!pjx110_vendor_ready()",h)
             self.assertIn("scx_ops_enable(&ops)",h)
             self.assertIn("kthread_flush_work(&scx_ops_disable_work)",h)
             self.assertIn("!pjx110_queues_empty()",h)
-            self.assertNotIn('proc_create("scx_enable"',h)
+            self.assertIn('proc_create("scx_enable",0600',h)
+            self.assertIn("pjx110_native_set(value!=0)",h)
             with self.assertRaises(ValueError):
                 port.apply(d)
     def test_no_partial_write_on_missing_anchor(self):

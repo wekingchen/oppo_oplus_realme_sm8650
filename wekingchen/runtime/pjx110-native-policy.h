@@ -79,6 +79,23 @@ static inline unsigned int pjx110_load_step(unsigned int old,int valid,
 #define PJX110_MASK_BIG 0x0cUL
 #define PJX110_MASK_LITTLE 0x03UL
 
+/* Stock isolate_ctrl=1 OPENS the ex_free reserve when partial is overloaded.
+ * The five exported topology masks are not rewritten. In this diagnostic
+ * adapter filter idle candidates at selection time, rather than racing
+ * the common scheduler's idle-mask writers. Vendor-exclusive overrides
+ * always take precedence. Fixed-affinity tasks bypass only this preference. */
+static inline int pjx110_idle_candidate(unsigned int load,int cpu_class)
+{
+    switch (cpu_class) {
+    case 0: case 1: return 1;
+    case 2: return (load & (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE))==
+                   (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE);
+    case 4: return (load & (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|PJX110_LOAD_ISOLATE))==
+                   (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|PJX110_LOAD_ISOLATE);
+    default: return 0;
+    }
+}
+
 static const unsigned int pjx110_deadline_ms[PJX110_GLOBAL_COUNT] =
     {0, 1, 2, 4, 6, 8, 16, 32, 64, 128};
 #define PJX110_PCP_DEADLINE_MS 20

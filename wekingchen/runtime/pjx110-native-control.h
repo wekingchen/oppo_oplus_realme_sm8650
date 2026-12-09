@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 /* Included at bpf_scx_reg: existing SCX state machine owns task transitions.
- * Diagnostic-only control, deliberately NOT the stock scx_enable ABI.
+ * Diagnostic-only control; bounded stock integer input, not full stock lifecycle.
  */
 #include <linux/capability.h>
+#include <linux/user_namespace.h>
 #include <linux/proc_fs.h>
 #include <linux/uaccess.h>
 
@@ -81,7 +82,7 @@ static int pjx110_native_set(bool enable)
     int ret=0;
     if (!pjx110_requested || !pjx110_topology_ok)
         return -EOPNOTSUPP;
-    if (!capable(CAP_SYS_ADMIN))
+    if (!ns_capable(&init_user_ns,CAP_SYS_ADMIN))
         return -EPERM;
     if (mutex_lock_interruptible(&pjx110_control_lock))
         return -ERESTARTSYS;
@@ -157,12 +158,41 @@ static const struct proc_ops pjx110_native_proc_ops={
     .proc_lseek=no_llseek,
 };
 
+/* Stock slim_common_write accepts up to four bytes, parses a signed
+ * integer (base 0), and invokes ext_ctrl(value != 0). Expose that input
+ * contract only for the explicit diagnostic boot. Actual state is read
+ * from the existing SCX lifecycle, not an uncommitted request variable.
+ * Keep the narrower permissions and real failure errno. */
+static ssize_t pjx110_stock_enable_write(struct file *file,const char __user *buf,
+                                         size_t len,loff_t *pos)
+{
+    char input[5]={0};
+    int value,ret;
+    if (!len || len>4 || *pos) return -EINVAL;
+    if (copy_from_user(input,buf,len)) return -EFAULT;
+    ret=kstrtoint(strstrip(input),0,&value);
+    if (ret) return ret;
+    ret=pjx110_native_set(value!=0);
+    return ret ? ret : len;
+}
+
+static const struct proc_ops pjx110_stock_enable_ops={
+    .proc_read=pjx110_native_read,
+    .proc_write=pjx110_stock_enable_write,
+    .proc_lseek=no_llseek,
+};
+
 static int __init pjx110_native_control_init(void)
 {
+    struct proc_dir_entry *diag;
     if (!pjx110_requested || !pjx110_topology_ok) return 0;
     if (!hmbird_dir) return -ENODEV;
-    if (!proc_create("pjx110_native_enable",0600,hmbird_dir,&pjx110_native_proc_ops))
-        return -ENOMEM;
+    diag=proc_create("pjx110_native_enable",0600,hmbird_dir,&pjx110_native_proc_ops);
+    if (!diag) return -ENOMEM;
+    if (!proc_create("scx_enable",0600,hmbird_dir,&pjx110_stock_enable_ops)) {
+        proc_remove(diag);
+        return -EEXIST;
+    }
     return 0;
 }
 late_initcall(pjx110_native_control_init);

@@ -137,5 +137,14 @@
     "tests_passed": 53,
     "upstream_entries_unchanged": 41,
     "scope": "native lifecycle, SCX rq initialization, WALT sampling and strict patch chain; runtime unvalidated"
+  },
+  "idle_control": {
+    "source": "stock partial_dynamic_ctrl@0x300f10..0x3010e0, update_cpus_idle@0x30a9bc, __scx_update_idle@0x302504; idle_masks@0x2046540 and iso_masks@0x224ac68",
+    "meaning": "isolate_ctrl=1 enables the ex_free idle reserve under high partial load; zero removes that reserve; partial_enable separately gates partial idle eligibility. Stock changes idle mask, not topology group masks.",
+    "adapter": "filter actual direct idle candidates instead of modifying shared idle masks; fixed affinity and migration-disabled exceptions, explicit vendor-exclusive override, fallback to existing global queue path; no claim of full isolation"
+  },
+  "stock_proc": {
+    "source": "slim_common_write@0x30a4b4..0x30a874; length <=4 at 0x30a4e0; signed parser at 0x30a5fc; scx_enable object comparison at 0x30a604; bool ext_ctrl at 0x30a6a8..0x30a6cc",
+    "adapter": "diagnostic-only scx_enable path, bounded base-0 integer nonzero request, actual state read, root initial namespace capability, 0600, preserves real errno; not full stock control lifecycle"
   }
 }
