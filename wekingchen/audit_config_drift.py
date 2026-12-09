@@ -9,11 +9,19 @@ from pathlib import Path
 def parse(text):
     result={}
     for line in text.splitlines():
+        # Kconfig identifiers are case-sensitive, and real drivers use
+        # lowercase letters (e.g. SCSI_DC395x). Apply the same identifier
+        # grammar to enabled and disabled options; never silently drop one.
         if line.startswith("CONFIG_"):
-            key,value=line.split("=",1)
+            m=re.fullmatch(r"(CONFIG_[A-Za-z0-9_]+)=(.*)",line)
+            if not m: raise ValueError("malformed config assignment: "+line)
+            key,value=m.groups()
         else:
-            m=re.fullmatch(r"# (CONFIG_[A-Z0-9_]+) is not set",line)
-            if not m: continue
+            m=re.fullmatch(r"# (CONFIG_[A-Za-z0-9_]+) is not set",line)
+            if not m:
+                if line.startswith("# CONFIG_"):
+                    raise ValueError("malformed disabled config option: "+line)
+                continue
             key,value=m.group(1),"n"
         if key in result: raise ValueError("duplicate option "+key)
         result[key]=value
