@@ -57,7 +57,6 @@
     "iso_masks",
     "scx_get_md_info",
     "__tracepoint_android_vh_get_util",
-    "__tracepoint_android_vh_check_preempt_curr_scx",
     "__tracepoint_android_vh_scx_cpu_exclusive",
     "__tracepoint_android_vh_scx_consume_dsq_allowed"
   ],

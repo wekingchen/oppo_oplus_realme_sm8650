@@ -10,19 +10,16 @@ COMMON=b751c2e84e8d66d0b192a5f58855846d0abf4ec4
 VENDOR=a6154599c44fbb1e7fa12f423b814646441bd3d8
 UPSTREAM=63a88230dfd66052ba100e8fa09e53a8e70e3288
 LINKS=1c9edfd50d2a65af215f3caa00eff16df86f93a2
-TOOL=https://github.com/cctv18/oneplus_sm8650_toolchain/releases/download/LLVM-Clang20-r547379
 fetch() { curl --fail --location --retry 3 --silent --show-error "$1" -o "$2"; }
 cd "$WORK"
 fetch "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8635/archive/$COMMON.tar.gz" common.tar.gz
 mkdir common
 tar -xzf common.tar.gz --strip-components=1 -C common
 rm common.tar.gz
-fetch "$TOOL/clang-r547379.zip" clang.zip
-fetch "$TOOL/build-tools.zip" build-tools.zip
-printf '%s\n' '3feb901c74b6e9326dcf9d8d09dd858b075f659d269cfe93acb1a0bf731d6954  clang.zip' 'a9365aabde30c4074ff4aed3697144a626162f20485e32178577f66acf7e13e4  build-tools.zip' | sha256sum -c -
-unzip -q clang.zip -d clang20
-unzip -q build-tools.zip -d build-tools
-rm clang.zip build-tools.zip
+bash "$ROOT/wekingchen/ci/fetch-toolchain.sh"
+tool_cache="${ACE3PRO_TOOLCHAIN_CACHE:-$HOME/.cache/ace3pro/toolchain}"
+unzip -q "$tool_cache/clang-r547379.zip" -d clang20
+unzip -q "$tool_cache/build-tools.zip" -d build-tools
 export PATH="$WORK/clang20/bin:$WORK/build-tools/bin:$PATH"
 clang --version
 cd common

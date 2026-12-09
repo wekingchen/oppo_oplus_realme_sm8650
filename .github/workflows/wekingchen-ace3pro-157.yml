@@ -19,6 +19,8 @@ on:
       - 'wekingchen/**.py'
       - 'wekingchen/**.sh'
       - 'wekingchen/**.patch'
+      - 'wekingchen/**.h'
+      - 'wekingchen/ci/toolchain.sha256'
       - 'wekingchen/abi/**'
       - 'wekingchen/ci/apt-packages.txt'
       - '.github/workflows/wekingchen-ace3pro-157.yml'
@@ -29,6 +31,8 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.build_mode != 'milestone' }}
 jobs:
   build:
+    # Feature development is batched: ordinary pushes only run quick checks.
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/dev' || contains(github.event.head_commit.message, '[build]')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -59,6 +63,22 @@ jobs:
         with:
           path: ~/.cache/ace3pro/apt-debs
           key: ace3pro-apt-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu2404-${{ hashFiles('wekingchen/ci/apt-packages.txt') }}-${{ steps.apt-epoch.outputs.week }}
+      - name: 恢复已验证工具链压缩包缓存
+        id: toolchain-cache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/ace3pro/toolchain
+          key: ace3pro-toolchain-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('wekingchen/ci/toolchain.sha256') }}
+      - name: 准备并校验固定工具链
+        run: bash wekingchen/ci/fetch-toolchain.sh
+      - name: 保存已验证工具链缓存
+        if: steps.toolchain-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/ace3pro/toolchain
+          key: ace3pro-toolchain-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('wekingchen/ci/toolchain.sha256') }}
       - name: 编译诊断内核
         run: time bash wekingchen/build.sh
       - name: 保存诊断产物（禁止直接刷入）
