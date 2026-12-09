@@ -36,6 +36,7 @@ python3 "$ROOT/wekingchen/patches/restore-scx-state.py" "$PWD"
 python3 "$ROOT/wekingchen/patches/restore-scx-load-proc.py" "$PWD"
 python3 "$ROOT/wekingchen/patches/restore-scx-layout.py" "$PWD"
 python3 "$ROOT/wekingchen/patches/restore-scx-property.py" "$PWD"
+python3 "$ROOT/wekingchen/patches/restore-scx-preempt.py" "$PWD"
 # Fill dangling vendor symlinks as in PR #85; discard only the symlink deletion hunks.
 rm -rf drivers/soc/oplus/oplus_resctrl drivers/soc/oplus/storage kernel/locking/locking_main.h kernel/locking/oplus_locking.c kernel/locking/sa_common_struct.h kernel/oplus_cpu
 fetch "https://github.com/cctv18/android_kernel_common_oneplus_sm8650/commit/$LINKS.patch" "$WORK/links.patch"

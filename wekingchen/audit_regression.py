@@ -20,9 +20,15 @@ def inspect(symvers, baseline):
     original = sorted(set(records) - planned)
     digest = hashlib.sha256("".join(records[n] + "\n" for n in original).encode()).hexdigest()
     missing = sorted(planned - set(records))
+    expected_crcs = baseline.get("planned_expected_crcs", {})
+    if not set(expected_crcs) <= planned:
+        raise ValueError("expected CRC names must be planned exports")
+    mismatches = {n: {"expected": crc, "actual": records[n].split()[0] if n in records else None}
+                  for n, crc in expected_crcs.items()
+                  if n not in records or int(records[n].split()[0], 16) != int(crc, 16)}
     stable = len(original) == baseline["reference_count"] and digest == baseline["reference_sha256"]
     return {
-        "regression_gate": "PASS" if stable and not missing else "BLOCKED",
+        "regression_gate": "PASS" if stable and not missing and not mismatches else "BLOCKED",
         "reference_run": baseline["reference_run"],
         "reference_count": baseline["reference_count"],
         "observed_nonplanned_count": len(original),
@@ -30,6 +36,7 @@ def inspect(symvers, baseline):
         "observed_nonplanned_sha256": digest,
         "unchanged_nonplanned_exports": stable,
         "missing_planned_exports": missing,
+        "planned_crc_mismatches": mismatches,
         "observed_planned_exports": {n: records[n] for n in sorted(planned & records.keys())},
         "scope": "Complete existing export fingerprint and planned additions; no runtime or structure-layout proof",
         "flash_allowed": False,
