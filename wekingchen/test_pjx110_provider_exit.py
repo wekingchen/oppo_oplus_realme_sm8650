@@ -32,7 +32,7 @@ class ProviderExitTests(unittest.TestCase):
         self.assertNotIn("kthread_flush_work",fn)
         ctl=(ROOT/"runtime/pjx110-native-control.h").read_text()
         enable=ctl.split("    if (enable) {",1)[1].split("    } else if",1)[0]
-        self.assertLess(enable.index("!pjx110_vendor_ready()"),enable.index("SCX_OPS_ENABLED) goto out;"))
+        self.assertLess(enable.index("!pjx110_vendor_ready()"),enable.index("if (pjx110_active()) goto out;"))
 
     def test_provider_recheck_after_permission_and_enable(self):
         h=(ROOT/"runtime/pjx110-native-runtime.h").read_text()
@@ -60,3 +60,13 @@ class ProviderExitTests(unittest.TestCase):
         self.assertIn("msecs_to_jiffies(pjx110_deadline_ms[i])))\n        return false;",misfit)
         self.assertIn("for_each_cpu_and(cpu,p->cpus_ptr,cpu_active_mask)",misfit)
         self.assertIn("!is_migration_disabled(p)",misfit)
+
+    def test_latched_exit_closes_native_routing_and_enable(self):
+        h=(ROOT/"runtime/pjx110-native-runtime.h").read_text()
+        fn=h.split("static bool pjx110_active(void)",1)[1].split("static void",1)[0]
+        self.assertIn("atomic_read(&scx_exit_type)==SCX_EXIT_NONE",fn)
+        ctl=(ROOT/"runtime/pjx110-native-control.h").read_text()
+        enable=ctl.split("    if (enable) {",1)[1].split("} else if (READ_ONCE(pjx110_owner)",1)[0]
+        self.assertIn("if (pjx110_active()) goto out;",enable)
+        self.assertIn("else if (!pjx110_active())",enable)
+        self.assertIn("ret=-EAGAIN;",enable.split("else if (!pjx110_active())",1)[1])
