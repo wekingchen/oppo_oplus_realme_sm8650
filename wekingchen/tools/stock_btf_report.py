@@ -9,7 +9,7 @@ from pathlib import Path
 
 MAGIC = b'\x9f\xeb\x01\x00\x18\x00\x00\x00'
 EXTRA = {1:4,2:0,3:12,4:12,5:12,6:8,7:0,8:0,9:0,10:0,11:0,12:0,13:8,14:4,15:12,16:0,17:4,18:0,19:12}
-STRUCTS = ('task_struct','rq','sched_ext_entity','scx_sched_task_stats','scx_rq','scx_dispatch_q','rq_flags','scx_iso_masks','walt_task_struct','walt_rq','cpumask')
+STRUCTS = ('task_struct','rq','sched_ext_entity','scx_sched_task_stats','scx_rq','scx_dispatch_q','rq_flags','scx_iso_masks','walt_task_struct','walt_rq','cpumask','task_group','md_info_t','md_meta_t','kernel_info_t','meta_desc_t','hmbird_switch_t','panic_snapshot_t','snap_misc_t','ko_info_t')
 VARIABLES = ('iso_masks','__scx_ops_enabled','non_ext_task','ext_module_loaded','hmbird_dir')
 FUNCTIONS = ('scx_get_md_info','task_is_scx','scx_select_cpu_dfl','check_preempt_curr_scx','cpu_cluster','consume_dispatch_q','__traceiter_android_vh_get_util','__traceiter_android_vh_hmbird_update_load','__traceiter_android_vh_scx_cpu_exclusive','__traceiter_android_vh_scx_consume_dsq_allowed','__traceiter_android_vh_check_preempt_curr_scx')
 

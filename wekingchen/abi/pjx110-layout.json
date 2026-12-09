@@ -35,6 +35,13 @@
       "expected": "0xa8",
       "required_this_round": true,
       "evidence": "direct PJX110 stock BTF"
+    },
+    {
+      "struct": "task_group",
+      "member": "scx_deadline_idx",
+      "expected": "0x1d0",
+      "required_this_round": true,
+      "evidence": "PJX110 stock BTF and find_idx_from_task at 0x30b7c0"
     }
   ],
   "stock_btf_sha256": "0046d06e8dca121f4daabb67f073db89175b7c7c334975c74924000689f7944d",
@@ -73,7 +80,7 @@
       "struct": "scx_iso_masks",
       "bytes": 40,
       "sha256": "84fef6b30d8e87bfe5e7bb6f35ba70b9c28c2ca8e750380a865ce3c87162abf6",
-      "required_this_round": false
+      "required_this_round": true
     },
     {
       "struct": "task_struct",
@@ -107,6 +114,60 @@
       "struct": "rq",
       "bytes": 3840,
       "sha256": "c85eb0e7565515a5d64a7df83d6ede535e668a081b49e11ea86cb3fedf920974",
+      "required_this_round": true
+    },
+    {
+      "struct": "task_group",
+      "bytes": 512,
+      "sha256": "c2d0a124ff9aea2897e209dc91bc337ed2e9e978babf521834c720d9b6beb635",
+      "required_this_round": true
+    },
+    {
+      "struct": "md_info_t",
+      "bytes": 2800,
+      "sha256": "b68662025833ebe13063d731f47fd0a040c97b1dc0e5dc6e1743ed4d61c71d06",
+      "required_this_round": true
+    },
+    {
+      "struct": "md_meta_t",
+      "bytes": 104,
+      "sha256": "3c95630306e879c81938a7a4cdaedc5bf51d3e1a736375a184db55715d403623",
+      "required_this_round": true
+    },
+    {
+      "struct": "kernel_info_t",
+      "bytes": 2696,
+      "sha256": "9b5d32ff2998d9045c2730d9ed9148f4acf982e7ae5709b9216ef544f4128ae8",
+      "required_this_round": true
+    },
+    {
+      "struct": "meta_desc_t",
+      "bytes": 64,
+      "sha256": "2c2354695e7dce0c8900b168ccf7ba34ffd87854c8549cc4527ecc1825d08c80",
+      "required_this_round": true
+    },
+    {
+      "struct": "hmbird_switch_t",
+      "bytes": 32,
+      "sha256": "ef750e4c5f9ec65d92d59bf23f43839fdc212e059f84d97f92a40943ac16e24b",
+      "required_this_round": true
+    },
+    {
+      "struct": "panic_snapshot_t",
+      "bytes": 976,
+      "sha256": "1cd6707852bcaaae491ff6fa8824a7104cd51d3e7be88e1da3bcd9ae05cb3402",
+      "required_this_round": true
+    },
+    {
+      "struct": "snap_misc_t",
+      "bytes": 128,
+      "sha256": "874a83d8d5faaa12d056345884e40c14486e6b42cd2a992fd135f3b9f9be0e12",
+      "required_this_round": true
+    },
+    {
+      "struct": "ko_info_t",
+      "bytes": 0,
+      "sha256": "37bfd9ef88c71379a629ccfdd2a93c07975c582d35a5efeafdb47401790dbcfa",
       "required_this_round": true
     }
   ]

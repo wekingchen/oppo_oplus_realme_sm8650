@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* Staging only. Metadata format version must come from stock evidence.
- * Caller owns serialization, verified metadata and real scheduler samples.
- * No live panic notifier or export is installed by this header.
+/* Shared record format; verified against the matching PJX110 stock Image.
+ * Caller owns serialization and actual scheduler samples. Runtime adapter
+ * separately owns the page and panic notifier.
  */
 #ifndef PJX110_MINIDUMP_RECORD_H
 #define PJX110_MINIDUMP_RECORD_H
@@ -47,7 +47,7 @@ static inline int pjx110_md_init(struct md_info_t *m, int version_verified,
     m->meta.exceps = PJX110_MD_EXCEPS;
     m->meta.global_dsqs = PJX110_MD_GLOBAL_DSQS;
     m->meta.parse_dimens = 3;
-    m->meta.nr_cpus = possible_count;
+    m->meta.nr_cpus = PJX110_MD_CPU_SLOTS;
     m->meta.real_cpus = nr_ids;
     m->meta.nr_meta_desc = 8;
     m->meta.dump_real_size = sizeof(*m) / sizeof(u64);
@@ -57,8 +57,8 @@ static inline int pjx110_md_init(struct md_info_t *m, int version_verified,
     pjx110_md_desc(&k->excep_rec_meta, "excep record :", 1, PJX110_MD_EXCEP_IDS, PJX110_MD_EXCEPS);
     pjx110_md_desc(&k->excep_idx_meta, "excep idx :", 1, 1, PJX110_MD_EXCEP_IDS);
     pjx110_md_desc(&k->snap.runnable_at_meta, "each dsq runnable at :", 1, 1, PJX110_MD_GLOBAL_DSQS);
-    pjx110_md_desc(&k->snap.rq_nr_meta, "rq runnable task nr:", 1, 1, possible_count);
-    pjx110_md_desc(&k->snap.scxrq_nr_meta, "scxrq runnable task nr :", 1, 1, possible_count);
+    pjx110_md_desc(&k->snap.rq_nr_meta, "rq runnable task nr:", 1, 1, PJX110_MD_CPU_SLOTS);
+    pjx110_md_desc(&k->snap.scxrq_nr_meta, "scxrq runnable task nr :", 1, 1, PJX110_MD_CPU_SLOTS);
     pjx110_md_desc(&k->snap.snap_misc_meta, "misc snap params :", 1, 1, sizeof(struct snap_misc_t)/sizeof(u64));
     return 1;
 }

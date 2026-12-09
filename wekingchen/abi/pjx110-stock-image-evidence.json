@@ -1,0 +1,91 @@
+{
+  "boot_sha256": "10021666724f7865aa2caefd06f3b20bf7d5b61446870ca48e10bed3248d858f",
+  "boot_bytes": 201326592,
+  "image_sha256": "1cbf9160d7b8f4aee65f209249ac389e8b23c2884384c4150e41857b569ff681",
+  "image_bytes": 35904000,
+  "stock_btf_sha256": "0046d06e8dca121f4daabb67f073db89175b7c7c334975c74924000689f7944d",
+  "stock_btf_type_count": 134779,
+  "kallsyms_count": 103622,
+  "source": "User supplied boot v4 from linked matching firmware index; release+BTF match, no independent official signature attestation",
+  "masks": {
+    "ex_free": "0x90",
+    "exclusive": "0x00",
+    "partial": "0x60",
+    "big": "0x0c",
+    "little": "0x03",
+    "possible": "0xff"
+  },
+  "minidump": {
+    "allocation_bytes": 4096,
+    "structure_bytes": 2800,
+    "version": "v1.0.0",
+    "version_le_u64": "0x0000302e302e3176",
+    "nr_cpus": 32,
+    "real_cpus": "nr_cpu_ids",
+    "meta_desc_count": 8,
+    "dump_real_size_units": 350
+  },
+  "queues": {
+    "global_count": 10,
+    "period_indices": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "nonperiod_indices": [
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "global_builtin_base": 3,
+    "pcp_builtin_base": 13,
+    "deadlines_ms": [
+      0,
+      1,
+      2,
+      4,
+      6,
+      8,
+      16,
+      32,
+      64,
+      128
+    ],
+    "pcp_deadline_ms": 20,
+    "misfit_util": 90,
+    "default_group": 8,
+    "groups": {
+      "display": 5,
+      "multimedia": 5,
+      "top-app": 6,
+      "ss-top": 6,
+      "ssfg": 7,
+      "foreground": 7,
+      "bg": 9,
+      "log": 9,
+      "dex2oat": 9,
+      "background": 9
+    }
+  },
+  "task_group": {
+    "bytes": 512,
+    "scx_deadline_idx_offset": "0x1d0",
+    "fingerprint": "c2d0a124ff9aea2897e209dc91bc337ed2e9e978babf521834c720d9b6beb635"
+  },
+  "source_functions": {
+    "init_sched_ext_class": "0x1c3d408",
+    "scx_get_md_info": "0x3071fc",
+    "cpu_cluster": "0x30ac98",
+    "find_idx_from_task": "0x30b6b4",
+    "consume_period_dsq": "0x30c3ec",
+    "consume_non_period_dsq": "0x30c4f4",
+    "balance_scx": "0x3041e4",
+    "cgrp_name_to_idx": "0x30d504",
+    "hmbird_panic_handler": "0x30de98"
+  },
+  "flash_allowed": false
+}
