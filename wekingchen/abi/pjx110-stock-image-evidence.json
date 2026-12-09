@@ -69,7 +69,21 @@
       "log": 9,
       "dex2oat": 9,
       "background": 9
-    }
+    },
+    "runtime_quota_ns": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      32000000,
+      20000000,
+      14000000,
+      8000000,
+      6000000
+    ],
+    "pcp_runtime_quota_ns": 3000000,
+    "quota_source": "matching original Image dsq_quota@0x105d760; update_dsq_idx@0x30bd70..0x30c3ec, PCP 3000000 immediate at 0x30be9c..0x30bea4; consume_non_period_dsq@0x30c4f4..0x30caa4; sinfo@0x224b630, two cursors and 10 runtime counters"
   },
   "task_group": {
     "bytes": 512,

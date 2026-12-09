@@ -106,6 +106,7 @@ static int pjx110_native_set(bool enable)
             goto out;
         }
         pjx110_reset_load();
+        pjx110_reset_rounds();
         WRITE_ONCE(pjx110_owner,PJX_OWNER_NATIVE);
         ret=scx_ops_enable(&ops);
         if (ret) pjx110_refresh_owner();

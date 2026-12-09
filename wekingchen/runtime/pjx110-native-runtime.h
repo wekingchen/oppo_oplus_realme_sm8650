@@ -31,6 +31,14 @@ static DEFINE_RAW_SPINLOCK(pjx110_load_lock);
 static unsigned long pjx110_load_jiffy;
 static bool pjx110_load_sampled;
 static unsigned int pjx110_load_state;
+static DEFINE_RAW_SPINLOCK(pjx110_round_lock);
+static struct pjx110_round pjx110_rounds;
+struct pjx110_pcp_budget {
+    u64 seen[2];
+    u64 used;
+    bool due;
+};
+static DEFINE_PER_CPU(struct pjx110_pcp_budget,pjx110_pcp_budget);
 static void init_dsq(struct scx_dispatch_q *dsq, u64 dsq_id);
 static bool consume_dispatch_q(struct rq *rq, struct rq_flags *rf,
                                struct scx_dispatch_q *dsq);
@@ -113,7 +121,10 @@ static struct scx_dispatch_q *pjx110_task_dsq(struct task_struct *p)
 {
     int idx, group=PJX110_DEFAULT_IDX, cpu=-1;
     bool pinned;
-    if (!pjx110_active() || !p->scx)
+    if (!p->scx)
+        return &scx_dsq_global;
+    p->scx->gdsq_idx=-1;
+    if (!pjx110_active())
         return &scx_dsq_global;
     pinned=p->nr_cpus_allowed==1 || is_migration_disabled(p);
     if (pinned)
@@ -225,6 +236,52 @@ static void pjx110_reset_load(void)
     raw_spin_unlock_irqrestore(&pjx110_load_lock,flags);
 }
 
+/* Reset only with native queues quiescent, or after SCX disable has
+ * drained all task callbacks. Keep all state outside stock ABI structs. */
+static void pjx110_reset_rounds(void)
+{
+    unsigned long flags;
+    int cpu;
+    raw_spin_lock_irqsave(&pjx110_round_lock,flags);
+    pjx110_round_init(&pjx110_rounds);
+    for_each_possible_cpu(cpu)
+        memset(&per_cpu(pjx110_pcp_budget,cpu),0,sizeof(struct pjx110_pcp_budget));
+    raw_spin_unlock_irqrestore(&pjx110_round_lock,flags);
+}
+
+/* update_curr_scx owns the rq lock and provides actual runtime delta.
+ * Charge the dispatch origin, not the CPU's cluster or time spent waiting.
+ * A migration to local_norefill preserves that origin. A fresh bypass
+ * enqueue resets it in do_enqueue_task(). */
+static void pjx110_account_runtime(struct rq *rq,struct task_struct *p,u64 delta)
+{
+    unsigned long flags;
+    int idx=p->scx->gdsq_idx;
+    bool exhausted=false;
+    struct pjx110_pcp_budget *b;
+    if (!delta || !pjx110_active() || idx<5 ||
+        idx>=PJX110_GLOBAL_COUNT+nr_cpu_ids) return;
+    raw_spin_lock_irqsave(&pjx110_round_lock,flags);
+    if (idx<PJX110_GLOBAL_COUNT) {
+        exhausted=pjx110_round_account(&pjx110_rounds,idx,delta);
+    } else {
+        /* Execution is on the consuming CPU; do not charge a stale
+         * offline originating PCP after an affinity migration. */
+        b=&per_cpu(pjx110_pcp_budget,cpu_of(rq));
+        if (b->due) {
+            b->used=pjx110_charge(b->used,delta,PJX110_PCP_QUOTA_NS);
+            if (b->used>=PJX110_PCP_QUOTA_NS) {
+                b->due=false;
+                b->used=0;
+                exhausted=true;
+            }
+        }
+    }
+    raw_spin_unlock_irqrestore(&pjx110_round_lock,flags);
+    if (exhausted)
+        p->scx->slice=0;
+}
+
 static bool pjx110_misfit(struct rq *rq,struct task_struct *p,
                           struct scx_dispatch_q *dsq)
 {
@@ -283,6 +340,57 @@ static bool pjx110_range(struct rq *rq,struct rq_flags *rf,int first,int end)
     return false;
 }
 
+/* Nonperiod policy follows the stock two-group cursor and measured
+ * runtime quotas, but uses an explicitly conservative diagnostic PCP
+ * epoch. No extra lock is held across consume_dispatch_q, which may
+ * release rq locks during migration. Snapshot/recheck avoids stale
+ * scan results overwriting a newer accounting decision. */
+static bool pjx110_nonperiod(struct rq *rq,struct rq_flags *rf,unsigned int group)
+{
+    unsigned long flags;
+    unsigned int start,idx,n,first=pjx110_round_first(group),
+        end=pjx110_round_end(group);
+    u64 seq;
+    struct pjx110_pcp_budget *b=&per_cpu(pjx110_pcp_budget,cpu_of(rq));
+    struct scx_dispatch_q *pcp=&per_cpu(pjx110_pcp,cpu_of(rq));
+    bool due,success;
+    raw_spin_lock_irqsave(&pjx110_round_lock,flags);
+    start=pjx110_rounds.cursor[group];
+    seq=pjx110_rounds.sequence[group];
+    if (b->seen[group]!=seq) {
+        b->seen[group]=seq;
+        b->due=true;
+        b->used=0;
+    }
+    due=b->due;
+    raw_spin_unlock_irqrestore(&pjx110_round_lock,flags);
+    if (due) {
+        if (READ_ONCE(pcp->nr) && consume_dispatch_q(rq,rf,pcp))
+            return true;
+        raw_spin_lock_irqsave(&pjx110_round_lock,flags);
+        b->due=false;
+        b->used=0;
+        raw_spin_unlock_irqrestore(&pjx110_round_lock,flags);
+    }
+    /* Expired work retains precedence (stock timeout-first path). */
+    if (start<first || start>=end) start=first;
+    for (n=0,idx=start;n<end-first;n++,idx=pjx110_round_next(idx,group))
+        if (READ_ONCE(pjx110_gdsqs[idx].nr) &&
+            pjx110_expired(&pjx110_gdsqs[idx],pjx110_deadline_ms[idx]) &&
+            consume_dispatch_q(rq,rf,&pjx110_gdsqs[idx])) return true;
+    for (n=0,idx=start;n<end-first;n++,idx=pjx110_round_next(idx,group)) {
+        success=READ_ONCE(pjx110_gdsqs[idx].nr) &&
+                consume_dispatch_q(rq,rf,&pjx110_gdsqs[idx]);
+        raw_spin_lock_irqsave(&pjx110_round_lock,flags);
+        if (pjx110_rounds.cursor[group]==idx &&
+            pjx110_rounds.sequence[group]==seq && !success)
+            pjx110_round_advance(&pjx110_rounds,group);
+        raw_spin_unlock_irqrestore(&pjx110_round_lock,flags);
+        if (success) return true;
+    }
+    return false;
+}
+
 static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
 {
     int cpu=cpu_of(rq),i,period=1,nonperiod=1;
@@ -301,6 +409,14 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
         return false;
     }
     cls=pjx110_cpu_class(cpu);
+    /* A task enqueued to a PCP can later gain affinity to another CPU.
+     * Attempt expired PCP work from other CPUs before global scanning.
+     * consume_dispatch_q still enforces affinity and migration rules. */
+    if (cls!=PJX_EXCLUSIVE && cls!=PJX_INVALID)
+        for_each_possible_cpu(i)
+            if (i!=cpu && READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
+                pjx110_expired(&per_cpu(pjx110_pcp,i),PJX110_PCP_DEADLINE_MS) &&
+                consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
     load=READ_ONCE(pjx110_load_state);
     /* Do not retain a rescue preference across a long tickless interval.
      * Two ticks is a diagnostic freshness bound, not a stock constant. */
@@ -323,17 +439,18 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
                  (load & (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|
                           PJX110_LOAD_LITTLE|PJX110_LOAD_BIG))==
                  (PJX110_LOAD_VALID|PJX110_LOAD_RESCUE|PJX110_LOAD_LITTLE))) {
-                if (pjx110_range(rq,rf,8,10) || pjx110_range(rq,rf,5,8)) return true;
+                if (pjx110_nonperiod(rq,rf,1) || pjx110_nonperiod(rq,rf,0)) return true;
             } else {
-                if (pjx110_range(rq,rf,5,8) || pjx110_range(rq,rf,8,10)) return true;
+                if (pjx110_nonperiod(rq,rf,0) || pjx110_nonperiod(rq,rf,1)) return true;
             }
         }
     }
     if (READ_ONCE(pcp->nr) && consume_dispatch_q(rq,rf,pcp)) return true;
-    /* An offline PCP can contain work whose affinity changed. Existing
-     * consume_dispatch_q still enforces migration and affinity rules. */
+    /* Idle fallback also checks an online origin with changed affinity.
+     * No foreign PCP work on exclusive/invalid CPUs except during drain. */
+    if (cls==PJX_EXCLUSIVE || cls==PJX_INVALID) return false;
     for_each_possible_cpu(i)
-        if (i!=cpu && !cpu_active(i) && READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
+        if (i!=cpu && READ_ONCE(per_cpu(pjx110_pcp,i).nr) &&
             consume_dispatch_q(rq,rf,&per_cpu(pjx110_pcp,i))) return true;
     return false;
 }

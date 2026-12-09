@@ -44,4 +44,4 @@ class NativeControlTests(unittest.TestCase):
         h=(ROOT/"runtime/pjx110-native-runtime.h").read_text()
         self.assertIn("READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE",h)
         self.assertIn("is_migration_disabled(p) ? task_cpu(p)",h)
-        self.assertIn("i!=cpu && !cpu_active(i)",h)
+        self.assertIn("i!=cpu && READ_ONCE(per_cpu(pjx110_pcp,i).nr)",h)

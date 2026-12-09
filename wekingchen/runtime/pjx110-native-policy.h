@@ -82,6 +82,71 @@ static inline unsigned int pjx110_load_step(unsigned int old,int valid,
 static const unsigned int pjx110_deadline_ms[PJX110_GLOBAL_COUNT] =
     {0, 1, 2, 4, 6, 8, 16, 32, 64, 128};
 #define PJX110_PCP_DEADLINE_MS 20
+/* Direct stock Image dsq_quota[10] at 0x105d760, in ns.
+ * PCP limit: update_dsq_idx immediate at 0x30be9c..0x30bea4. */
+static const unsigned long long pjx110_quota_ns[PJX110_GLOBAL_COUNT] =
+    {0,0,0,0,0,32000000ULL,20000000ULL,14000000ULL,8000000ULL,6000000ULL};
+#define PJX110_PCP_QUOTA_NS 3000000ULL
+struct pjx110_round {
+    unsigned int cursor[2];
+    unsigned long long used[PJX110_GLOBAL_COUNT];
+    unsigned long long sequence[2];
+};
+static inline unsigned int pjx110_round_first(unsigned int group)
+{
+    return group ? 8 : 5;
+}
+static inline unsigned int pjx110_round_end(unsigned int group)
+{
+    return group ? 10 : 8;
+}
+static inline unsigned int pjx110_round_group(unsigned int idx)
+{
+    return idx>=8;
+}
+static inline unsigned int pjx110_round_next(unsigned int idx,unsigned int group)
+{
+    return idx+1>=pjx110_round_end(group) ? pjx110_round_first(group) : idx+1;
+}
+static inline void pjx110_round_init(struct pjx110_round *r)
+{
+    memset(r,0,sizeof(*r));
+    r->cursor[0]=5;
+    r->cursor[1]=8;
+}
+/* Saturation prevents wraparound after long execution or repeated charges. */
+static inline unsigned long long pjx110_charge(unsigned long long used,
+                                                unsigned long long delta,
+                                                unsigned long long quota)
+{
+    if (used>=quota || delta>=quota-used) return quota;
+    return used+delta;
+}
+/* Serialize the pure state with a caller-owned lock.
+ * Each full budget advances the cursor only if this queue is current.
+ * Other queue charges are retained until their turn. */
+static inline void pjx110_round_advance(struct pjx110_round *r,unsigned int group)
+{
+    unsigned int idx=r->cursor[group];
+    r->used[idx]=0;
+    r->cursor[group]=pjx110_round_next(idx,group);
+    if (r->cursor[group]==pjx110_round_first(group))
+        r->sequence[group]++;
+}
+static inline int pjx110_round_account(struct pjx110_round *r,int idx,
+                                       unsigned long long delta)
+{
+    unsigned int g;
+    int exhausted;
+    if (idx<5 || idx>=10 || !delta) return 0;
+    g=pjx110_round_group(idx);
+    r->used[idx]=pjx110_charge(r->used[idx],delta,pjx110_quota_ns[idx]);
+    exhausted=r->used[idx]>=pjx110_quota_ns[idx];
+    /* Bounded: at most the three queues in one cluster. */
+    while (r->used[r->cursor[g]]>=pjx110_quota_ns[r->cursor[g]])
+        pjx110_round_advance(r,g);
+    return exhausted;
+}
 
 static inline int pjx110_group_index(const char *name)
 {
