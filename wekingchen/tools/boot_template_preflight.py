@@ -75,7 +75,7 @@ def parse_boot(data):
     elif any(data[end:]):
         raise ValueError("unrecognized data beyond boot segments")
     raw, codec = unpack_kernel(data[ko:ko+ksize])
-    return {"header_version": version, "header_bytes": hsize, "os_version_raw": os_version,
+    return {"boot_bytes": len(data), "header_version": version, "header_bytes": hsize, "os_version_raw": os_version,
             "header_sha256": digest(data[:PAGE]), "kernel_codec": codec,
             "kernel_offset": ko, "kernel_bytes": ksize,
             "kernel_sha256": digest(data[ko:ko+ksize]),
@@ -132,16 +132,51 @@ def rehearse(template, image):
         raise ValueError("kernel encoding round-trip failed")
     end = PAGE + align(len(encoded)) + align(template["ramdisk_bytes"])
     limit = (template["avb_footer"]["original_image_bytes"]
-             if template["avb_footer"] else STOCK_BOOT_BYTES)
+             if template["avb_footer"] else template["boot_bytes"])
     return {"replacement_kernel_bytes": len(encoded),
             "replacement_kernel_sha256": digest(encoded),
             "replacement_ramdisk_offset": PAGE + align(len(encoded)),
             "unsigned_payload_bytes": end, "original_payload_budget_bytes": limit,
             "fits_original_payload_budget": end <= limit,
+            "original_payload_delta_bytes": end - limit,
+            "template_total_bytes": template["boot_bytes"],
+            "fits_template_total_bytes": end <= template["boot_bytes"],
+            "template_headroom_bytes": template["boot_bytes"] - end,
             "ramdisk_sha256_to_preserve": template["ramdisk_sha256"],
             "signature_reuse_allowed": False, "avb_verified": False,
             "boot_image_written": False, "temporary_boot_allowed": False,
             "flash_allowed": False}
+
+def roundtrip_unsigned_payload(stock, image):
+    """Construct only in memory; never reuse old AVB data or boot signature."""
+    t = parse_boot(stock)
+    plan = rehearse(t, image)
+    if not plan["fits_template_total_bytes"]:
+        raise ValueError("unsigned payload exceeds template total bytes")
+    encoded = gzip.compress(image, compresslevel=9, mtime=0) if t["kernel_codec"] == "gzip" else image
+    header = bytearray(stock[:PAGE])
+    struct.pack_into("<I", header, 8, len(encoded))
+    struct.pack_into("<I", header, 1580, 0)
+    ramdisk = stock[t["ramdisk_offset"]:t["ramdisk_offset"]+t["ramdisk_bytes"]]
+    payload = bytes(header) + encoded + bytes(align(len(encoded))-len(encoded))
+    payload += ramdisk + bytes(align(len(ramdisk))-len(ramdisk))
+    new = parse_boot(payload)
+    old_header = bytearray(stock[:PAGE])
+    new_header = bytearray(payload[:PAGE])
+    for h in (old_header, new_header):
+        h[8:12] = bytes(4)
+        h[1580:1584] = bytes(4)
+    if (old_header != new_header or new["raw_image_sha256"] != digest(image)
+            or new["kernel_codec"] != t["kernel_codec"]
+            or new["ramdisk_sha256"] != t["ramdisk_sha256"]
+            or new["ramdisk_bytes"] != t["ramdisk_bytes"]
+            or new["boot_signature_bytes"] or new["avb_footer"] is not None
+            or len(payload) != plan["unsigned_payload_bytes"]):
+        raise ValueError("unsigned in-memory round-trip failed")
+    plan.update({"unsigned_roundtrip": "PASS", "unsigned_payload_sha256": digest(payload),
+                 "header_preserved_except_kernel_and_signature_sizes": True,
+                 "stock_avb_reused": False})
+    return plan
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -159,11 +194,12 @@ def main():
             raise ValueError("stock kernel hash mismatch")
         image, meta = verify_archive(a.diagnostic_zip, a.zip_sha256)
         report = {"template": template, "candidate_build_host": meta["build_host"],
-                  "rehearsal": rehearse(template, image),
+                  "rehearsal": roundtrip_unsigned_payload(data, image),
                   "scope": "offline size and structure only; no signature or boot authorization"}
         print(json.dumps(report, indent=2))
         if not report["rehearsal"]["fits_original_payload_budget"]:
-            p.exit(1, "BLOCKED: replacement exceeds original payload budget\n")
+            p.exit(1, "BLOCKED: replacement exceeds original authenticated payload extent; "
+                      "physical fit is not AVB or bootloader authorization\n")
     except (OSError, ValueError, TypeError, KeyError, zipfile.BadZipFile, struct.error) as exc:
         p.exit(1, f"BLOCKED: {exc}\n")
 
