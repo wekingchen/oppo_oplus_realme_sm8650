@@ -33,11 +33,6 @@ static bool pjx110_load_sampled;
 static unsigned int pjx110_load_state;
 static DEFINE_RAW_SPINLOCK(pjx110_round_lock);
 static struct pjx110_round pjx110_rounds;
-struct pjx110_pcp_budget {
-    u64 seen[2];
-    u64 used;
-    bool due;
-};
 static DEFINE_PER_CPU(struct pjx110_pcp_budget,pjx110_pcp_budget);
 static void init_dsq(struct scx_dispatch_q *dsq, u64 dsq_id);
 static bool consume_dispatch_q(struct rq *rq, struct rq_flags *rf,
@@ -260,7 +255,7 @@ static void pjx110_reset_rounds(void)
     raw_spin_lock_irqsave(&pjx110_round_lock,flags);
     pjx110_round_init(&pjx110_rounds);
     for_each_possible_cpu(cpu)
-        memset(&per_cpu(pjx110_pcp_budget,cpu),0,sizeof(struct pjx110_pcp_budget));
+        pjx110_pcp_init(&per_cpu(pjx110_pcp_budget,cpu));
     raw_spin_unlock_irqrestore(&pjx110_round_lock,flags);
 }
 
@@ -283,14 +278,7 @@ static void pjx110_account_runtime(struct rq *rq,struct task_struct *p,u64 delta
         /* Execution is on the consuming CPU; do not charge a stale
          * offline originating PCP after an affinity migration. */
         b=&per_cpu(pjx110_pcp_budget,cpu_of(rq));
-        if (b->due) {
-            b->used=pjx110_charge(b->used,delta,PJX110_PCP_QUOTA_NS);
-            if (b->used>=PJX110_PCP_QUOTA_NS) {
-                b->due=false;
-                b->used=0;
-                exhausted=true;
-            }
-        }
+        exhausted=pjx110_pcp_account(b,delta);
     }
     raw_spin_unlock_irqrestore(&pjx110_round_lock,flags);
     if (exhausted)
@@ -302,9 +290,16 @@ static void pjx110_account_runtime(struct rq *rq,struct task_struct *p,u64 delta
  * This is a preference for direct idle dispatch, not a hard affinity mask. */
 static unsigned int pjx110_current_load(void)
 {
-    unsigned int load=READ_ONCE(pjx110_load_state);
-    if (time_after(jiffies,READ_ONCE(pjx110_load_jiffy)+2))
+    unsigned long flags;
+    unsigned int load=0;
+    /* Readers may already hold an rq lock (or panic snapshot lock).
+     * Do not wait for the sampler or mix its timestamp with old state. */
+    if (!raw_spin_trylock_irqsave(&pjx110_load_lock,flags))
         return 0;
+    if (pjx110_load_sampled &&
+        !time_after(jiffies,pjx110_load_jiffy+2))
+        load=pjx110_load_state;
+    raw_spin_unlock_irqrestore(&pjx110_load_lock,flags);
     return load;
 }
 
@@ -388,26 +383,22 @@ static bool pjx110_nonperiod(struct rq *rq,struct rq_flags *rf,unsigned int grou
     unsigned long flags;
     unsigned int start,idx,n,first=pjx110_round_first(group),
         end=pjx110_round_end(group);
-    u64 seq;
+    u64 seq, revision;
     struct pjx110_pcp_budget *b=&per_cpu(pjx110_pcp_budget,cpu_of(rq));
     struct scx_dispatch_q *pcp=&per_cpu(pjx110_pcp,cpu_of(rq));
     bool due,success;
     raw_spin_lock_irqsave(&pjx110_round_lock,flags);
     start=pjx110_rounds.cursor[group];
     seq=pjx110_rounds.sequence[group];
-    if (b->seen[group]!=seq) {
-        b->seen[group]=seq;
-        b->due=true;
-        b->used=0;
-    }
+    pjx110_pcp_observe(b,group,seq);
     due=b->due;
+    revision=b->revision;
     raw_spin_unlock_irqrestore(&pjx110_round_lock,flags);
     if (due) {
         if (READ_ONCE(pcp->nr) && consume_dispatch_q(rq,rf,pcp))
             return true;
         raw_spin_lock_irqsave(&pjx110_round_lock,flags);
-        b->due=false;
-        b->used=0;
+        pjx110_pcp_skip(b,revision);
         raw_spin_unlock_irqrestore(&pjx110_round_lock,flags);
     }
     /* Expired work retains precedence (stock timeout-first path). */
