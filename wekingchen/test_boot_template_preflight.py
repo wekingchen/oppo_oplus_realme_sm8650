@@ -107,3 +107,24 @@ class BootTemplateTests(unittest.TestCase):
             sha=write(entries)
             with self.assertRaises(ValueError):
                 p.verify_archive(f,sha)
+
+    def test_unsigned_roundtrip_keeps_header_and_ramdisk_not_old_signature(self):
+        for kernel in (raw_image(b"old"),gzip.compress(raw_image(b"old"))):
+            stock=fixture(kernel,footer=True)
+            result=p.roundtrip_unsigned_payload(stock,raw_image(b"new"))
+            self.assertEqual(result["unsigned_roundtrip"],"PASS")
+            self.assertTrue(result["header_preserved_except_kernel_and_signature_sizes"])
+            self.assertFalse(result["stock_avb_reused"])
+            self.assertFalse(result["boot_image_written"])
+            self.assertFalse(result["temporary_boot_allowed"])
+
+    def test_authenticated_extent_is_not_template_total_size(self):
+        stock=fixture(raw_image(),signature=b"",footer=True)
+        t=p.parse_boot(stock)
+        self.assertGreater(t["boot_bytes"],t["avb_footer"]["original_image_bytes"])
+        plan=p.rehearse(t,raw_image(bytes(4096)))
+        self.assertFalse(plan["fits_original_payload_budget"])
+        self.assertTrue(plan["fits_template_total_bytes"])
+        self.assertEqual(plan["original_payload_delta_bytes"],4096)
+        self.assertFalse(plan["avb_verified"])
+        self.assertFalse(plan["flash_allowed"])
