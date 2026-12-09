@@ -108,3 +108,28 @@ class BackupTests(unittest.TestCase):
         self.assertNotIn(" of=",args[0][4])
         self.assertTrue(kw["check"])
         self.assertEqual(kw["timeout"],300)
+
+    def test_verify_existing_never_copies_or_modifies_local_file(self):
+        image=Path(self.tmp.name)/"existing.img"
+        image.write_bytes(DATA)
+        f=FakeADB()
+        r=b.verify_existing(f,image)
+        self.assertEqual(r["status"],"VERIFIED_EXISTING_BACKUP")
+        self.assertEqual(r["image_sha256"],SHA)
+        self.assertEqual(f.copies,0)
+        self.assertEqual(image.read_bytes(),DATA)
+        self.assertEqual(list(Path(self.tmp.name).iterdir()),[image])
+
+    def test_verify_existing_rejects_stale_hash_and_changed_partition(self):
+        image=Path(self.tmp.name)/"existing.img"
+        image.write_bytes(DATA)
+        for hashes in (["f"*64], [SHA,"f"*64], [b.STOCK_SHA]):
+            f=FakeADB()
+            f.hashes=hashes
+            with self.assertRaises(ValueError):
+                b.verify_existing(f,image)
+            self.assertEqual(f.copies,0)
+        image.write_bytes(DATA[:-1])
+        with self.assertRaises(ValueError):
+            b.verify_existing(FakeADB(),image)
+        self.assertEqual(image.read_bytes(),DATA[:-1])
