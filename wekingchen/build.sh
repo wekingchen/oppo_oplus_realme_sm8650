@@ -107,7 +107,10 @@ cp out/arch/arm64/boot/Image "$REPORT/"
 make -s "${make_args[@]}" kernelrelease > "$REPORT/kernelrelease.txt"
 test "$(cat "$REPORT/kernelrelease.txt")" = "6.1.157-android14-11-o-g00d81d97d759"
 python3 "$ROOT/wekingchen/tools/temporary_boot_identity.py" manifest \
-  "$REPORT/Image" "$KBUILD_BUILD_HOST" "$REPORT/temporary-boot-identity.json"
+  "$REPORT/Image" "$KBUILD_BUILD_HOST" "$REPORT/temporary-boot-identity.json" \
+  --compile-header out/include/generated/compile.h \
+  --version-header out/include/generated/utsversion.h \
+  --system-map out/System.map
 python3 "$ROOT/wekingchen/audit_abi.py" "$REPORT"
 regression_status=0
 python3 "$ROOT/wekingchen/audit_regression.py" "$REPORT" || regression_status=$?
