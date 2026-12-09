@@ -115,6 +115,12 @@ static int pjx110_native_set(bool enable)
         else if (scx_ops_enable_state()!=SCX_OPS_ENABLED) {
             ret=-EIO;
             pjx110_refresh_owner();
+        } else if (!pjx110_vendor_ready()) {
+            /* Provider may have gone away during the sleeping enable.
+             * Do not report success; use the common asynchronous exit.
+             * The control mutex is never acquired by the disable worker. */
+            pjx110_provider_failed();
+            ret=-EAGAIN;
         }
     } else if (READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE) {
         if (scx_ops_enable_state()!=SCX_OPS_DISABLED)
@@ -134,8 +140,7 @@ static ssize_t pjx110_native_read(struct file *file,char __user *buf,
                                   size_t len,loff_t *pos)
 {
     char state[2]={ '0','\n' };
-    if (READ_ONCE(pjx110_owner)==PJX_OWNER_NATIVE &&
-        scx_ops_enable_state()==SCX_OPS_ENABLED)
+    if (pjx110_active())
         state[0]='1';
     return simple_read_from_buffer(buf,len,pos,state,sizeof(state));
 }
