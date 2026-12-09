@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Read actual BTF from the uncompressed ARM64 Image; never infer ABI from CRC."""
 import argparse
+import hashlib
 import json
 import struct
 from pathlib import Path
+from tools import stock_btf_report
 
 MAGIC = b'\x9f\xeb\x01\x00\x18\x00\x00\x00'
 # BTF v1 kinds: fixed-size extras for INT, ARRAY, VAR, DECL_TAG;
@@ -92,6 +94,16 @@ def offsets(types, struct_name, member):
         raise ValueError(f"missing or ambiguous layout for {struct_name}.{member}")
     return variants[0][0] if variants[0] else None
 
+def fingerprint_checks(structs, expected):
+    checks=[]
+    for item in expected:
+        variants=structs.get(item["struct"],[])
+        digest=hashlib.sha256(json.dumps(variants,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        sizes=[v["bytes"] for v in variants]
+        checks.append({**item,"actual_sizes":sizes,"actual_sha256":digest,
+                       "match":sizes==[item["bytes"]] and digest==item["sha256"]})
+    return checks
+
 def inspect(image, baseline):
     off,types=extract_types(image)
     checks=[]
@@ -99,10 +111,16 @@ def inspect(image, baseline):
         actual=offsets(types,item["struct"],item["member"])
         checks.append({**item,"actual":f"0x{actual:x}" if actual is not None else None,
                        "match":actual==int(item["expected"],16)})
-    return {"layout_gate":"PASS" if all(c["match"] for c in checks) else "BLOCKED",
-            "diagnostic_gate":"PASS" if all(c["match"] for c in checks if c["required_this_round"]) else "BLOCKED",
+    structures=[]
+    if baseline.get("struct_fingerprints"):
+        detail=stock_btf_report.report(*stock_btf_report.extract(image))
+        structures=fingerprint_checks(detail["structs"],baseline["struct_fingerprints"])
+    all_checks=checks+structures
+    return {"layout_gate":"PASS" if all(c["match"] for c in all_checks) else "BLOCKED",
+            "diagnostic_gate":"PASS" if all(c["match"] for c in all_checks if c["required_this_round"]) else "BLOCKED",
             "btf_offset":hex(off),"type_count":len(types)-1,"checks":checks,
-            "scope":"Selected module-observed offsets only; not complete layout or runtime proof",
+            "struct_checks":structures,"stock_btf_sha256":baseline.get("stock_btf_sha256"),
+            "scope":"Selected offsets and direct-member type/size/offset fingerprints; not recursive ABI or runtime proof",
             "flash_allowed":False}
 
 def main():
@@ -112,7 +130,7 @@ def main():
     baseline=json.loads((Path(__file__).parent/"abi/pjx110-layout.json").read_text())
     try:
         result=inspect((args.report/"Image").read_bytes(),baseline)
-    except (ValueError,struct.error,OSError) as e:
+    except (ValueError,struct.error,OSError,IndexError,KeyError) as e:
         result={"layout_gate":"BLOCKED","diagnostic_gate":"BLOCKED","error":str(e),"flash_allowed":False}
     payload=json.dumps(result,indent=2)
     (args.report/"abi-layout.json").write_text(payload+"\n")

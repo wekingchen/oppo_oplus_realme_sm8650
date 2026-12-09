@@ -1,0 +1,42 @@
+{
+  "reference_run": 48133941100,
+  "scope": "484 original vendor_boot modules and two system_dlkm modules, not all device modules",
+  "module_count": 486,
+  "imports": 24091,
+  "kernel_match": 21643,
+  "module_match": 2442,
+  "unresolved": 6,
+  "crc_mismatch": 0,
+  "duplicate_provider": 0,
+  "modules": [
+    {
+      "name": "rfkill.ko",
+      "bytes": 63929,
+      "sha256": "b6044a0fe59a6829a538a4c88579e511f6a0a2d2821f4de630780a0093ab82a8",
+      "imports": 58,
+      "exports": 15,
+      "resolved": {
+        "rfkill_alloc": "0x6a3675f4",
+        "rfkill_register": "0xff282521",
+        "rfkill_destroy": "0xdb68bbad",
+        "rfkill_unregister": "0x083eb21c",
+        "rfkill_resume_polling": "0xc781bd9f",
+        "rfkill_set_hw_state_reason": "0x0cdce87c",
+        "rfkill_blocked": "0xc0763484"
+      }
+    },
+    {
+      "name": "libarc4.ko",
+      "bytes": 11009,
+      "sha256": "9e65c6b109f7176f5681fad9041ea9f2273c2956270a759d6297cb8b4745f49e",
+      "imports": 1,
+      "exports": 2,
+      "resolved": {
+        "arc4_setkey": "0x2bb32ad1",
+        "arc4_crypt": "0xcd47fcc4"
+      }
+    }
+  ],
+  "phone_sha256_confirmed": false,
+  "flash_allowed": false
+}

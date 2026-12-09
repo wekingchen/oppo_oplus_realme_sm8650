@@ -1,6 +1,8 @@
+import hashlib
+import json
 import struct
 import unittest
-from audit_layout import parse_btf, offsets
+from audit_layout import parse_btf, offsets, fingerprint_checks
 
 class LayoutTests(unittest.TestCase):
     def test_nested_kabi_union_and_duplicate_variants(self):
@@ -21,3 +23,12 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(offsets(types,"thing","member"),0)
         with self.assertRaises(ValueError):
             parse_btf(header+t+strings[:-1])
+
+    def test_member_fingerprint_detects_type_change_at_same_offset(self):
+        variant=[{"bytes":8,"members":[{"name":"field","bit_offset":0,"type":{"kind":1,"name":"unsigned long","bytes":8}}]}]
+        digest=hashlib.sha256(json.dumps(variant,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        expected=[{"struct":"sample","bytes":8,"sha256":digest,"required_this_round":True}]
+        self.assertTrue(fingerprint_checks({"sample":variant},expected)[0]["match"])
+        variant[0]["members"][0]["type"]["name"]="long"
+        self.assertFalse(fingerprint_checks({"sample":variant},expected)[0]["match"])
+        self.assertFalse(fingerprint_checks({},expected)[0]["match"])

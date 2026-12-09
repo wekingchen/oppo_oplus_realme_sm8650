@@ -44,3 +44,5 @@ adb shell cat /proc/modules
 
 ## 原厂结构证据工具
 `python wekingchen/tools/stock_btf_report.py boot.img --output ace3pro-stock-layout.json`（本地 boot v3/v4 的 raw/gzip 内核，或输入原始 BTF/解压 Image）。不需要第三方库，不上传镜像；输出仅结构类型信息。候选比较：`python wekingchen/tools/stock_btf_report.py Image --compare-stock ace3pro-stock-layout.json --output layout-diff.json`。LZ4 内核需先本地解压。完整结构和调度语义未经验证前禁止真机刷入；当前详见第十一批记录。
+
+后续真机采集优先 Windows CMD + ADB；二进制使用 su cp 到 /data/local/tmp、adb pull 和两端 SHA256 核对，再删除临时文件。Python 工具仅供开发者离线解析。第十三批记录已补齐九项 system_dlkm 依赖，当前推进原厂 SCX 结构声明及 BTF 直接成员指纹门禁。

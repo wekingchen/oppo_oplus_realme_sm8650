@@ -24,10 +24,56 @@
     },
     {
       "struct": "sched_ext_entity",
-      "member": "sched_prop",
+      "member": "top_task_prop",
       "expected": "0xb0",
-      "required_this_round": false,
-      "evidence": "inferred field name from old HMBIRD source and task SCX pointer+0xb0 flags read in stock game module; complete entity layout remains unknown"
+      "required_this_round": true,
+      "evidence": "direct PJX110 stock BTF; corrects earlier inferred sched_prop field"
+    },
+    {
+      "struct": "sched_ext_entity",
+      "member": "sched_prop",
+      "expected": "0xa8",
+      "required_this_round": true,
+      "evidence": "direct PJX110 stock BTF"
+    }
+  ],
+  "stock_btf_sha256": "0046d06e8dca121f4daabb67f073db89175b7c7c334975c74924000689f7944d",
+  "struct_fingerprints": [
+    {
+      "struct": "sched_ext_entity",
+      "bytes": 264,
+      "sha256": "0dfcfccf7a8f0134f5e111c63e9408fb5f93425a9eaffe3469ddf8833d8b9da8",
+      "required_this_round": true
+    },
+    {
+      "struct": "scx_rq",
+      "bytes": 216,
+      "sha256": "aa2e144b40a647bfb9189de5f1df5ec383ef488219db82f957a41ae0467d78a2",
+      "required_this_round": true
+    },
+    {
+      "struct": "scx_dispatch_q",
+      "bytes": 96,
+      "sha256": "8856c483c30afd7d67035f999c6968bea044cde59a0a1e68c40d87d81cbe1188",
+      "required_this_round": true
+    },
+    {
+      "struct": "scx_sched_task_stats",
+      "bytes": 64,
+      "sha256": "97dd317cd8cd4a0654b8fc964289c596b05fea3bc079ce423f1b22a4ea100eeb",
+      "required_this_round": true
+    },
+    {
+      "struct": "rq_flags",
+      "bytes": 16,
+      "sha256": "3fd508e2a8404b4983218411b777ac2a028a0e5f183253eaef2d48cc6fa11d4f",
+      "required_this_round": true
+    },
+    {
+      "struct": "scx_iso_masks",
+      "bytes": 40,
+      "sha256": "84fef6b30d8e87bfe5e7bb6f35ba70b9c28c2ca8e750380a865ce3c87162abf6",
+      "required_this_round": false
     }
   ]
 }
