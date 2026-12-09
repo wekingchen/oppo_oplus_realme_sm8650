@@ -22,6 +22,7 @@ on:
       - 'wekingchen/**.h'
       - 'wekingchen/ci/toolchain.sha256'
       - 'wekingchen/abi/**'
+      - 'wekingchen/trust/**'
       - 'wekingchen/ci/apt-packages.txt'
       - '.github/workflows/wekingchen-ace3pro-157.yml'
 permissions:

@@ -69,6 +69,9 @@ cfg=arch/arm64/configs/gki_defconfig
 # Archive build has no SCM suffix; preserve the observed stock release identity.
 scripts/config --file "$cfg" --set-str LOCALVERSION "-android14-11-o-g00d81d97d759"
 scripts/config --file "$cfg" --disable LOCALVERSION_AUTO
+# Preserve the verified stock public module-signing trust anchor; no signing bypass.
+python3 "$ROOT/wekingchen/tools/audit_module_trust.py" --prepare "$PWD"
+scripts/config --file "$cfg" --set-str SYSTEM_TRUSTED_KEYS "certs/pjx110-stock-module.pem"
 required=(SYSVIPC POSIX_MQUEUE NAMESPACES PID_NS IPC_NS UTS_NS USER_NS DEVTMPFS NET_NS VETH BRIDGE NETFILTER_XT_MATCH_ADDRTYPE NTSYNC MODVERSIONS PROC_FS)
 for option in "${required[@]}"; do
   scripts/config --file "$cfg" --enable "$option"
@@ -96,6 +99,8 @@ regression_status=0
 python3 "$ROOT/wekingchen/audit_regression.py" "$REPORT" || regression_status=$?
 layout_status=0
 python3 "$ROOT/wekingchen/audit_layout.py" "$REPORT" || layout_status=$?
+trust_status=0
+python3 "$ROOT/wekingchen/tools/audit_module_trust.py" --report "$REPORT" || trust_status=$?
 printf '%s\n' "common=$COMMON" "vendor=$VENDOR" "upstream=$UPSTREAM" "links=$LINKS" "repository_commit=$(git -C "$ROOT" rev-parse HEAD)" "root=none" "status=diagnostic-not-validated" > "$REPORT/provenance.txt"
-(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json abi-layout.json > SHA256SUMS)
-if (( regression_status || layout_status )); then exit 1; fi
+(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json abi-layout.json module-trust.json > SHA256SUMS)
+if (( regression_status || layout_status || trust_status )); then exit 1; fi

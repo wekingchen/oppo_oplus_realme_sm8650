@@ -1,0 +1,46 @@
+{
+  "reference_run": 48248516184,
+  "reference_commit": "ff601ecf1698fb41e07a551b8d4a606472867ecc",
+  "artifact_id": 16257818118,
+  "artifact_sha256": "da21100277358bcd6da9c46cff9860d00bfc3097908af4b550a63352bffce970",
+  "image_sha256": "bc52a08cd6c671a1dc10b143ad9e2f4bf91d48c967c1c3a217b9e05e04d4ded4",
+  "export_count": 15610,
+  "export_fingerprint": "2ca9b795ff8ecf35fcef4b450b164e2c0b7b5fd78389c41972f8101551cbe232",
+  "target_symbols_matched": 16,
+  "structures_matched": 17,
+  "offsets_matched": 6,
+  "modules": {
+    "count": 486,
+    "versioned_imports": 24091,
+    "kernel_match": 21649,
+    "module_match": 2442,
+    "issues": 0,
+    "provider_collisions": 0,
+    "unversioned_undefined": 0,
+    "signed_count": 2,
+    "unsigned_count": 484,
+    "inventory_sha256": "49709c4edb973623c858643ae968deca373f8f1b3b1d78d5ad5323ff6a739a42"
+  },
+  "module_trust": {
+    "status": "BLOCKED",
+    "stock_cert_sha256": "57d3a40bdf817c23e966cb734aeef05e6fe95c6951c9ddc5487e88931c8b495e",
+    "candidate_cert_sha256": "09edd5e61d371e7f782656602700e726e518c649affa70c274ee9448743626ab",
+    "stock_cms_verified": [
+      "rfkill.ko",
+      "libarc4.ko"
+    ],
+    "candidate_cms_failed": [
+      "rfkill.ko",
+      "libarc4.ko"
+    ],
+    "protected_count": 354,
+    "protected_sha256": "e365918b88b27e3cc95836a0c92e64f8b9bd48deae62af8644e6218a4b95f907",
+    "stock_unprotected_count": 8807,
+    "candidate_unprotected_count": 8775,
+    "required_protected_exports": 17,
+    "scope": "original signed module bytes cryptographically verified with original embedded public certificate; no independent OEM firmware signature attestation; no runtime load validation"
+  },
+  "config_gate": "BLOCKED",
+  "runtime_gate": "BLOCKED",
+  "flash_allowed": false
+}
