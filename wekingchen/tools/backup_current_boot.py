@@ -136,16 +136,49 @@ def capture(adb, destination):
             raise
     return report
 
+def verify_existing(adb, image):
+    """Reuse an existing full partition backup, without copying from device."""
+    image = Path(image)
+    before = adb.identity()
+    validate_identity(before)
+    if not re.match(r"^uid=0(?:\(|\s|$)", adb.shell("id",root=True)):
+        raise ValueError("Root permission not granted")
+    block = "/dev/block/by-name/boot"+before["slot"]
+    if adb.block_size(block) != BOOT_SIZE or image.stat().st_size != BOOT_SIZE:
+        raise ValueError("existing backup or active partition is not the expected full size")
+    expected = adb.block_hash(block)
+    if expected == STOCK_SHA:
+        raise ValueError("active boot equals stock; APatch backup not established")
+    with image.open("rb") as f:
+        if f.read(8) != b"ANDROID!":
+            raise ValueError("not Android boot")
+    if sha_file(image) != expected:
+        raise ValueError("existing backup differs from current active boot")
+    after = adb.identity()
+    validate_identity(after)
+    if after != before or adb.block_size(block) != BOOT_SIZE or adb.block_hash(block) != expected:
+        raise ValueError("device identity or boot changed during verification")
+    return {"status":"VERIFIED_EXISTING_BACKUP","image":image.name,
+            "image_bytes":BOOT_SIZE,"image_sha256":expected,
+            "baseline":before,"root_uid_verified":True,
+            "temporary_boot_allowed":False,"flash_allowed":False,
+            "scope":"existing local image matches active boot bytes; no copy or recovery proof"}
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--adb",default="adb",help="adb executable path")
-    p.add_argument("--output",type=Path,required=True,help="new LOCAL backup directory")
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--output",type=Path,help="new LOCAL backup directory")
+    mode.add_argument("--verify-existing",type=Path,help="existing full boot backup; no new backup")
     a = p.parse_args()
     try:
-        if a.output.exists():
-            raise ValueError("output directory already exists; choose a new directory")
-        report = capture(ADB(a.adb),a.output)
-        print("VERIFIED_LOCAL_BACKUP")
+        if a.verify_existing is not None:
+            report = verify_existing(ADB(a.adb),a.verify_existing)
+        else:
+            if a.output.exists():
+                raise ValueError("output directory already exists; choose a new directory")
+            report = capture(ADB(a.adb),a.output)
+        print(report["status"])
         print("Slot:",report["baseline"]["slot"])
         print("Bytes:",report["image_bytes"])
         print("SHA256:",report["image_sha256"])
