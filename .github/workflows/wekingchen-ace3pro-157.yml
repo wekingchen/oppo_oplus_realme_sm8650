@@ -26,13 +26,13 @@ on:
       - '.github/workflows/wekingchen-ace3pro-157.yml'
 permissions:
   contents: read
-concurrency:
-  group: ace3pro-build-${{ (github.ref_type == 'tag' || inputs.build_mode == 'milestone') && format('milestone-{0}', github.run_id) || format('dev-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.build_mode != 'milestone' }}
 jobs:
   build:
     # Feature development is batched: ordinary pushes only run quick checks.
     if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/dev' || contains(github.event.head_commit.message, '[build]')
+    concurrency:
+      group: ace3pro-build-${{ (github.ref_type == 'tag' || inputs.build_mode == 'milestone') && format('milestone-{0}', github.run_id) || format('dev-{0}', github.ref) }}
+      cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.build_mode != 'milestone' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
