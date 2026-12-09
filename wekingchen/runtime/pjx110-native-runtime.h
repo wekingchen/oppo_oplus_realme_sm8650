@@ -254,8 +254,9 @@ static bool pjx110_consume(struct rq *rq,struct rq_flags *rf)
  */
 void scx_get_md_info(unsigned long *vaddr,unsigned long *size)
 {
-    *vaddr=(unsigned long)READ_ONCE(pjx110_md);
-    *size=PJX110_MD_BYTES;
+    unsigned long addr=(unsigned long)READ_ONCE(pjx110_md);
+    *vaddr=addr;
+    *size=addr ? PJX110_MD_BYTES : 0;
 }
 EXPORT_SYMBOL_GPL(scx_get_md_info);
 
@@ -275,8 +276,8 @@ static void pjx110_md_record_switch(bool success,bool enabled,unsigned long reas
 static void pjx110_md_record_error(unsigned int id)
 {
     unsigned long flags;
-    if (!pjx110_md) return;
-    raw_spin_lock_irqsave(&pjx110_md_lock,flags);
+    /* Error reporting must not deadlock if interrupted during recording. */
+    if (!pjx110_md || !raw_spin_trylock_irqsave(&pjx110_md_lock,flags)) return;
     pjx110_md_exception(pjx110_md,id,jiffies);
     raw_spin_unlock_irqrestore(&pjx110_md_lock,flags);
 }

@@ -87,5 +87,16 @@
     "cgrp_name_to_idx": "0x30d504",
     "hmbird_panic_handler": "0x30de98"
   },
-  "flash_allowed": false
+  "flash_allowed": false,
+  "runtime_gate": {
+    "status": "BLOCKED",
+    "native_default": "disabled",
+    "reasons": [
+      "Native HMBIRD activation and teardown not demonstrated on target",
+      "Stock dynamic CPU rescue, round and quota policy not reproduced",
+      "CPU-level WALT utilization control is not integrated",
+      "Minidump control-state fields not yet reproduced; unavailable values are marked",
+      "No target boot, module initialization or DroidSpaces regression validation"
+    ]
+  }
 }
