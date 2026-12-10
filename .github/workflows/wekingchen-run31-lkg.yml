@@ -99,10 +99,18 @@ jobs:
           names={a['name'] for a in r['assets']}
           expected={p.name for p in Path('out').iterdir()}
           direct={p.name for p in Path('direct').iterdir()}
-          assert expected <= names <= expected | direct, 'Existing draft asset set differs; refusing overwrite'
+          personal={'PJX110-1301-Run31-SingleZIP-v4-PERSONAL.zip'}
+          assert expected <= names <= expected | direct | personal, 'Existing draft asset set differs; refusing overwrite'
           PY
             mkdir -p verify
-            gh release download "$tag" --dir verify
+            # Do not download personal assets into a runner.
+            for f in out/* direct/*; do
+              if [ -f "out/${f##*/}" ]; then
+                gh release download "$tag" --pattern "${f##*/}" --dir verify
+              elif jq -e --arg name "${f##*/}" '.assets | any(.name == $name)' release.json >/dev/null; then
+                gh release download "$tag" --pattern "${f##*/}" --dir verify
+              fi
+            done
             for f in out/*; do cmp "$f" "verify/${f##*/}"; done
             for f in direct/*; do
               if [ -f "verify/${f##*/}" ]; then
@@ -113,7 +121,7 @@ jobs:
             done
             echo 'Existing LKG archive verified; direct r4 ZIP present, no overwrite.'
           else
-            gh release create "$tag" out/* direct/* --draft --prerelease --target 4d02162818eb08796ccbe49148237ad1e9a55fe5 --title 'PJX110 16.0.5.1301 / Run31 r4 真机 LKG（归档）' --notes '仅限已验证设备和固件的真机基线归档。内含原始诊断构建、r4本地安装器、封装工具和验收记录；不含任何个人APatch镜像或SuperKey。原始Image不可直接刷入。未验证长期稳定、实际容器负载及原厂HMBIRD完整语义，不是通用刷机发布。'
+            gh release create "$tag" out/* direct/* --draft --prerelease --target 4d02162818eb08796ccbe49148237ad1e9a55fe5 --title 'PJX110 16.0.5.1301 / Run31 真机 LKG 与单 ZIP 备份' --notes '仅限已验证设备和固件的真机基线归档。内含原始诊断构建、r4本地安装器、封装工具和验收记录；不含任何个人APatch镜像或SuperKey。原始Image不可直接刷入。未验证长期稳定、实际容器负载及原厂HMBIRD完整语义，不是通用刷机发布。个人 SingleZIP v4 PERSONAL 由所有者手动附加，仅保存于草稿，不由 CI 上传或读取。不要发布含个人校验数据的草稿。'
           fi
           gh release view "$tag" --json isDraft,isPrerelease,assets,url
           mkdir -p final-check
