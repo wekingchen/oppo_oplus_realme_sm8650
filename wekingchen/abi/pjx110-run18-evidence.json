@@ -1,0 +1,40 @@
+{
+  "reference_run": 48252242721,
+  "reference_commit": "36421054d6035f6034759d662b941c6af0ec8e40",
+  "artifact_id": 16260206052,
+  "artifact_sha256": "73551ac6a4e366c2b2c494d690dffead41f280707082ebf25f8e95c8ec9c88d4",
+  "image_sha256": "faa5269f2df0d07c7956c3b0e2e7c37f1290c94fae853390cebf32ba7037109e",
+  "export_count": 15610,
+  "export_fingerprint": "2ca9b795ff8ecf35fcef4b450b164e2c0b7b5fd78389c41972f8101551cbe232",
+  "target_symbols_matched": 16,
+  "original_layout_gate_structures": 17,
+  "additional_structures_offline_matched": 29,
+  "offsets_matched": 6,
+  "module_trust_gate": "PASS",
+  "actual_embedded_certificate_verification": {
+    "rfkill": "PASS",
+    "libarc4": "PASS"
+  },
+  "known_modules": {
+    "count": 486,
+    "versioned_imports": 24091,
+    "kernel_match": 21649,
+    "module_match": 2442,
+    "issues": 0,
+    "provider_collisions": 0,
+    "module_inventory_sha256": "49709c4edb973623c858643ae968deca373f8f1b3b1d78d5ad5323ff6a739a42",
+    "module_struct_bytes": 1088,
+    "vermagic_suffix": "SMP preempt mod_unload modversions aarch64"
+  },
+  "coverage": {
+    "device_partition_paths": 493,
+    "covered_by_name": 343,
+    "not_covered_by_name": 150,
+    "previous_loaded_names": 626,
+    "not_covered_loaded_names": 141,
+    "inventory_gate": "BLOCKED",
+    "note": "basename comparison is an upper bound, same-name bytes not yet verified"
+  },
+  "runtime_gate": "BLOCKED",
+  "flash_allowed": false
+}

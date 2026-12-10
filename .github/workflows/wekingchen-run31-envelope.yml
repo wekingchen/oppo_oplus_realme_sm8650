@@ -1,0 +1,88 @@
+name: Ace 3 Pro / Run31 离线封装检查
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/ace3pro-6.1.157-droidspaces'
+    paths:
+      - 'wekingchen/tools/prepare-run31-envelope.ps1'
+      - '.github/workflows/wekingchen-run31-envelope.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 生成独立合成夹具（不含私人镜像或OEM签名）
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib,json,struct,pathlib
+          p=pathlib.Path('envelope-test');p.mkdir()
+          total=201326592;oldend=36212736;newend=36483072
+          def h(b):return hashlib.sha256(b).hexdigest()
+          def boot(k,end,marker):
+              b=bytearray(end);b[:8]=b'ANDROID!'
+              for o,v in ((8,k),(16,469762474),(20,1584),(40,4)):
+                  struct.pack_into('<I',b,o,v)
+              b[4096:4096+len(marker)]=marker
+              return b
+          meta=bytearray(2496);meta[:4]=b'AVB0';meta[256:263]=b'fixture'
+          footer=lambda end:struct.pack('>4sIIQQQ28s',b'AVBf',1,0,end,end,len(meta),bytes(28))
+          stock=boot(36205152,oldend,b'stock fixture')
+          candidate=boot(36475488,newend,b'run31 fixture')
+          old=stock+meta+bytes(total-oldend-len(meta)-64)+footer(oldend)
+          expected=candidate+meta+bytes(total-newend-len(meta)-64)+footer(newend)
+          (p/'stock.img').write_bytes(old)
+          (p/'compact.img').write_bytes(candidate)
+          report={'schema':'pjx110-boot-layout-v1','read_only':True,
+            'stock_apatch':{'file_size':total,'aligned_payload_end':oldend,'file_sha256':h(old),'kernel_sha256':h(stock[4096:4096+36205152]),'avb_footer':{'vbmeta':{'sha256':h(meta),'descriptors':[{'payload_hash_matches_descriptor':False}]}}},
+            'run31_apatch':{'file_size':newend,'aligned_payload_end':newend,'file_sha256':h(candidate),'kernel_sha256':h(candidate[4096:4096+36475488]),'avb_footer':None},
+            'expected_output_sha256':h(expected)}
+          (p/'fixture.json').write_text(json.dumps(report))
+          PY
+      - name: Windows PowerShell 5.1 实际执行及拒绝场景
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          . .\wekingchen\tools\prepare-run31-envelope.ps1
+          $r=Get-Content .\envelope-test\fixture.json -Raw | ConvertFrom-Json
+          $meta=$r.stock_apatch.avb_footer.vbmeta.sha256
+          $s='envelope-test\stock.img'; $c='envelope-test\compact.img'; $o='envelope-test\out.img'
+          $result=New-Run31Envelope $s $c $o $r $meta
+          if($result.file_sha256 -cne $r.expected_output_sha256 -or $result.flash_allowed -ne $false){throw 'Oracle mismatch'}
+          Write-Host 'PASS: output matches independent Python oracle at full 192 MiB size'
+          $rejected=$false
+          try { New-Run31Envelope $s $c $o $r $meta } catch { $rejected=$_.Exception.Message -like '*refusing overwrite*' }
+          if(-not $rejected){throw 'Overwrite guard failed'}
+          Write-Host 'PASS: existing output refusal'
+          $saved=$r.run31_apatch.file_sha256
+          $r.run31_apatch.file_sha256='0'*64
+          $rejected=$false
+          try { New-Run31Envelope $s $c 'envelope-test\bad.img' $r $meta } catch { $rejected=$_.Exception.Message -like '*hash differs*' }
+          if(-not $rejected -or (Test-Path 'envelope-test\bad.img')){throw 'Input hash guard failed'}
+          $r.run31_apatch.file_sha256=$saved
+          Write-Host 'PASS: changed input hash refusal'
+          $rejected=$false
+          try { New-Run31Envelope $s $c 'envelope-test\bad.img' $r ('0'*64) } catch { $rejected=$_.Exception.Message -like '*metadata differs*' }
+          if(-not $rejected -or (Test-Path 'envelope-test\bad.img')){throw 'Metadata guard failed'}
+          Write-Host 'PASS: metadata mismatch refusal'
+          if((Get-FileHash $s).Hash.ToLowerInvariant() -cne $r.stock_apatch.file_sha256 -or (Get-FileHash $c).Hash.ToLowerInvariant() -cne $saved){throw 'Inputs changed'}
+          Write-Host 'PASS: input images unchanged'
+      - name: 交付离线工具（仅脚本）
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Path out | Out-Null
+          Copy-Item wekingchen/tools/prepare-run31-envelope.ps1 out/
+          (Get-FileHash out/prepare-run31-envelope.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content -Encoding ASCII out/SHA256.txt
+          Get-Content out/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: run31-envelope-offline-tool
+          path: out/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,92 @@
+name: Ace 3 Pro / 6.1.157 开发与里程碑构建
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: 构建类型（里程碑保留独立运行和产物）
+        type: choice
+        default: development
+        options:
+          - development
+          - milestone
+  push:
+    branches:
+      - dev
+      - 'feat/ace3pro-6.1.157-droidspaces'
+    tags:
+      - 'ace3pro-milestone-*'
+    paths:
+      - 'wekingchen/**.py'
+      - 'wekingchen/**.sh'
+      - 'wekingchen/**.patch'
+      - 'wekingchen/**.h'
+      - 'wekingchen/ci/toolchain.sha256'
+      - 'wekingchen/abi/**'
+      - 'wekingchen/trust/**'
+      - 'wekingchen/ci/apt-packages.txt'
+      - '.github/workflows/wekingchen-ace3pro-157.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    # Feature development is batched: ordinary pushes only run quick checks.
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.ref == 'refs/heads/dev' || contains(github.event.head_commit.message, '[build]')
+    concurrency:
+      group: ace3pro-build-${{ (github.ref_type == 'tag' || inputs.build_mode == 'milestone') && format('milestone-{0}', github.run_id) || format('dev-{0}', github.ref) }}
+      cancel-in-progress: ${{ github.ref_type != 'tag' && inputs.build_mode != 'milestone' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 快速检查与真实源码补丁预检
+        run: bash wekingchen/ci/check.sh
+      - name: 生成依赖缓存周期
+        id: apt-epoch
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - name: 恢复 apt 软件包缓存
+        id: apt-cache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/ace3pro/apt-debs
+          key: ace3pro-apt-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu2404-${{ hashFiles('wekingchen/ci/apt-packages.txt') }}-${{ steps.apt-epoch.outputs.week }}
+          restore-keys: |
+            ace3pro-apt-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu2404-${{ hashFiles('wekingchen/ci/apt-packages.txt') }}-
+      - name: 安装依赖（缓存优先，下载超时回退）
+        run: bash wekingchen/ci/install-deps.sh
+      - name: 保存 apt 软件包缓存
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/ace3pro/apt-debs
+          key: ace3pro-apt-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu2404-${{ hashFiles('wekingchen/ci/apt-packages.txt') }}-${{ steps.apt-epoch.outputs.week }}
+      - name: 恢复已验证工具链压缩包缓存
+        id: toolchain-cache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/ace3pro/toolchain
+          key: ace3pro-toolchain-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('wekingchen/ci/toolchain.sha256') }}
+      - name: 准备并校验固定工具链
+        run: bash wekingchen/ci/fetch-toolchain.sh
+      - name: 保存已验证工具链缓存
+        if: steps.toolchain-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ~/.cache/ace3pro/toolchain
+          key: ace3pro-toolchain-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('wekingchen/ci/toolchain.sha256') }}
+      - name: 编译诊断内核
+        run: time bash wekingchen/build.sh
+      - name: 保存诊断产物（禁止直接刷入）
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ace3pro-6.1.157-diagnostic
+          path: ace3pro-diagnostic/
+          if-no-files-found: warn
+          retention-days: ${{ (github.ref_type == 'tag' || inputs.build_mode == 'milestone') && 30 || 7 }}

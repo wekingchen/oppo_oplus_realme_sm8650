@@ -1,0 +1,348 @@
+{
+  "source": "PJX110 original oplus_bsp_game_opt.ko sha256 9e414d8e4d9a1ca5f12d70ae1b40ce1503d27e9138a1f79737d1c2388fb333a9; check_preempt_curr_scx_hook/scx_consume_dsq_allowed_hook ARM64 disassembly",
+  "checks": [
+    {
+      "struct": "rq",
+      "member": "curr",
+      "expected": "0xaa0",
+      "required_this_round": true,
+      "evidence": "check_preempt_curr_scx_hook ldr x9,[x1,#0xaa0]"
+    },
+    {
+      "struct": "rq",
+      "member": "cpu",
+      "expected": "0xbc0",
+      "required_this_round": true,
+      "evidence": "scx_consume_dsq_allowed_hook ldrsw x4,[x1,#0xbc0]"
+    },
+    {
+      "struct": "task_struct",
+      "member": "scx",
+      "expected": "0xe20",
+      "required_this_round": true,
+      "evidence": "check_preempt_curr_scx_hook ldr x8,[x2,#0xe20], dereferenced at +0xb0; equivalent task pointer path for curr"
+    },
+    {
+      "struct": "sched_ext_entity",
+      "member": "top_task_prop",
+      "expected": "0xb0",
+      "required_this_round": true,
+      "evidence": "direct PJX110 stock BTF; corrects earlier inferred sched_prop field"
+    },
+    {
+      "struct": "sched_ext_entity",
+      "member": "sched_prop",
+      "expected": "0xa8",
+      "required_this_round": true,
+      "evidence": "direct PJX110 stock BTF"
+    },
+    {
+      "struct": "task_group",
+      "member": "scx_deadline_idx",
+      "expected": "0x1d0",
+      "required_this_round": true,
+      "evidence": "PJX110 stock BTF and find_idx_from_task at 0x30b7c0"
+    }
+  ],
+  "stock_btf_sha256": "0046d06e8dca121f4daabb67f073db89175b7c7c334975c74924000689f7944d",
+  "struct_fingerprints": [
+    {
+      "struct": "sched_ext_entity",
+      "bytes": 264,
+      "sha256": "0dfcfccf7a8f0134f5e111c63e9408fb5f93425a9eaffe3469ddf8833d8b9da8",
+      "required_this_round": true
+    },
+    {
+      "struct": "scx_rq",
+      "bytes": 216,
+      "sha256": "aa2e144b40a647bfb9189de5f1df5ec383ef488219db82f957a41ae0467d78a2",
+      "required_this_round": true
+    },
+    {
+      "struct": "scx_dispatch_q",
+      "bytes": 96,
+      "sha256": "8856c483c30afd7d67035f999c6968bea044cde59a0a1e68c40d87d81cbe1188",
+      "required_this_round": true
+    },
+    {
+      "struct": "scx_sched_task_stats",
+      "bytes": 64,
+      "sha256": "97dd317cd8cd4a0654b8fc964289c596b05fea3bc079ce423f1b22a4ea100eeb",
+      "required_this_round": true
+    },
+    {
+      "struct": "rq_flags",
+      "bytes": 16,
+      "sha256": "3fd508e2a8404b4983218411b777ac2a028a0e5f183253eaef2d48cc6fa11d4f",
+      "required_this_round": true
+    },
+    {
+      "struct": "scx_iso_masks",
+      "bytes": 40,
+      "sha256": "84fef6b30d8e87bfe5e7bb6f35ba70b9c28c2ca8e750380a865ce3c87162abf6",
+      "required_this_round": true
+    },
+    {
+      "struct": "task_struct",
+      "bytes": 4800,
+      "sha256": "e37d99aa819254273e6ba0bc99d8a1a2d54fed3fd47c086ae013688dd9716abb",
+      "required_this_round": true,
+      "allowed_extra_members": [
+        {
+          "name": "sysvsem",
+          "bit_offset": 29120,
+          "bit_width": 0,
+          "type": {
+            "kind": 4,
+            "name": "sysv_sem",
+            "bytes": 8
+          }
+        },
+        {
+          "name": "sysvshm",
+          "bit_offset": 29184,
+          "bit_width": 0,
+          "type": {
+            "kind": 4,
+            "name": "sysv_shm",
+            "bytes": 16
+          }
+        }
+      ]
+    },
+    {
+      "struct": "rq",
+      "bytes": 3840,
+      "sha256": "c85eb0e7565515a5d64a7df83d6ede535e668a081b49e11ea86cb3fedf920974",
+      "required_this_round": true
+    },
+    {
+      "struct": "task_group",
+      "bytes": 512,
+      "sha256": "c2d0a124ff9aea2897e209dc91bc337ed2e9e978babf521834c720d9b6beb635",
+      "required_this_round": true
+    },
+    {
+      "struct": "md_info_t",
+      "bytes": 2800,
+      "sha256": "b68662025833ebe13063d731f47fd0a040c97b1dc0e5dc6e1743ed4d61c71d06",
+      "required_this_round": true
+    },
+    {
+      "struct": "md_meta_t",
+      "bytes": 104,
+      "sha256": "3c95630306e879c81938a7a4cdaedc5bf51d3e1a736375a184db55715d403623",
+      "required_this_round": true
+    },
+    {
+      "struct": "kernel_info_t",
+      "bytes": 2696,
+      "sha256": "9b5d32ff2998d9045c2730d9ed9148f4acf982e7ae5709b9216ef544f4128ae8",
+      "required_this_round": true
+    },
+    {
+      "struct": "meta_desc_t",
+      "bytes": 64,
+      "sha256": "2c2354695e7dce0c8900b168ccf7ba34ffd87854c8549cc4527ecc1825d08c80",
+      "required_this_round": true
+    },
+    {
+      "struct": "hmbird_switch_t",
+      "bytes": 32,
+      "sha256": "ef750e4c5f9ec65d92d59bf23f43839fdc212e059f84d97f92a40943ac16e24b",
+      "required_this_round": true
+    },
+    {
+      "struct": "panic_snapshot_t",
+      "bytes": 976,
+      "sha256": "1cd6707852bcaaae491ff6fa8824a7104cd51d3e7be88e1da3bcd9ae05cb3402",
+      "required_this_round": true
+    },
+    {
+      "struct": "snap_misc_t",
+      "bytes": 128,
+      "sha256": "874a83d8d5faaa12d056345884e40c14486e6b42cd2a992fd135f3b9f9be0e12",
+      "required_this_round": true
+    },
+    {
+      "struct": "ko_info_t",
+      "bytes": 0,
+      "sha256": "37bfd9ef88c71379a629ccfdd2a93c07975c582d35a5efeafdb47401790dbcfa",
+      "required_this_round": true
+    },
+    {
+      "struct": "module",
+      "bytes": 1088,
+      "sha256": "bb0dbe011e093ec3755146e790478bf43c1706846f2fd9fb64e379c44a42d456",
+      "required_this_round": true
+    },
+    {
+      "struct": "modversion_info",
+      "bytes": 64,
+      "sha256": "bc9b5380440ca7a926fe387abeab068d3b879f052e1c03e74d0eb59ab17819ba",
+      "required_this_round": true
+    },
+    {
+      "struct": "kernel_symbol",
+      "bytes": 12,
+      "sha256": "2a51e39319f9b167e74e2ee6f8ef59f08ddd05fcc43cd2b459d72154a5bff88a",
+      "required_this_round": true
+    },
+    {
+      "struct": "tracepoint",
+      "bytes": 72,
+      "sha256": "6e88343c80b7811aebaea3c3797deb28d8c94a38ad1f1d543f267b779a9b19a8",
+      "required_this_round": true
+    },
+    {
+      "struct": "tracepoint_func",
+      "bytes": 24,
+      "sha256": "3a55c1ea72c1d2c98f6bc13fe3769c79e33524f8e509839be15c021fb30afbf5",
+      "required_this_round": true
+    },
+    {
+      "struct": "static_call_key",
+      "bytes": 8,
+      "sha256": "77315662d1af41b54966ed10d3c215e04ad7134c9015b34fd2a7452fd9303d00",
+      "required_this_round": true
+    },
+    {
+      "struct": "static_key",
+      "bytes": 16,
+      "sha256": "3cabd695159fb1c38a1a250302e22f9a69f75316f322eb645f7d5d18e9791ab7",
+      "required_this_round": true
+    },
+    {
+      "struct": "sched_entity",
+      "bytes": 320,
+      "sha256": "dd495a330d4bc22ac269a5ccf8feac962bbded62917d038ea380bb71ecf974b9",
+      "required_this_round": true
+    },
+    {
+      "struct": "cfs_rq",
+      "bytes": 384,
+      "sha256": "9b2af87fd68fb503beaae443b11b2a8969ae39b3f7e12222f973220d9b1c22a9",
+      "required_this_round": true
+    },
+    {
+      "struct": "rt_rq",
+      "bytes": 1696,
+      "sha256": "0789d447f43c7181f1106b64fe26777ec1bc2cd7b1f419f26cb5e778c2c474c0",
+      "required_this_round": true
+    },
+    {
+      "struct": "dl_rq",
+      "bytes": 96,
+      "sha256": "2b619babcfbd472f1eb00c230611a8a0a8c31cf83d47e8f747b24bb537a7c5d6",
+      "required_this_round": true
+    },
+    {
+      "struct": "cpumask",
+      "bytes": 8,
+      "sha256": "f3b795b9d1d77ad65ac285171e7f60468b4a75cfd9667f10d6347c75171da991",
+      "required_this_round": true
+    },
+    {
+      "struct": "scx_task_iter",
+      "bytes": 296,
+      "sha256": "b302231a909d3dffc3ce0946fd34390204dbd2ea8ab7aea99ee38cf132405ce9",
+      "required_this_round": true
+    },
+    {
+      "struct": "file",
+      "bytes": 264,
+      "sha256": "50358c1e402a07dbe487d9f772ccdfdf39841d25d4373c241691c9735531c213",
+      "required_this_round": true
+    },
+    {
+      "struct": "inode",
+      "bytes": 704,
+      "sha256": "b450f3c7db012572150f7fbdd6ca9b801120329b461ea1736f3e39cb41bf4b09",
+      "required_this_round": true
+    },
+    {
+      "struct": "mm_struct",
+      "bytes": 960,
+      "sha256": "e481114586dfb35a2c730541fced83b9b5b863a7a912fb1b8c9bd1df3165659a",
+      "required_this_round": true
+    },
+    {
+      "struct": "net_device",
+      "bytes": 2624,
+      "sha256": "a86449dd261ea5c485526e36d5de88778cabe2fb7cee9e5aa8ebf606362e49a6",
+      "required_this_round": true
+    },
+    {
+      "struct": "sk_buff",
+      "bytes": 248,
+      "sha256": "b20382d57a6d951ff294ec00aa307d48bc12e67903291d1b712a75ab19f1f0cb",
+      "required_this_round": true
+    },
+    {
+      "struct": "sock",
+      "bytes": 856,
+      "sha256": "657007962743411c50f72bbf8b1a3a4bc3a7a737f8319ff595311816ec45d607",
+      "required_this_round": true
+    },
+    {
+      "struct": "cgroup",
+      "bytes": 1680,
+      "sha256": "f581698394dd25d1fc5621c18db1d132d5cbef32808a52905a0268fd535c8a2d",
+      "required_this_round": true
+    },
+    {
+      "struct": "cgroup_subsys_state",
+      "bytes": 232,
+      "sha256": "de112c631b1b84e9d27c5731b15951e03944eac7ae39841320e07733c05ad04b",
+      "required_this_round": true
+    },
+    {
+      "struct": "css_set",
+      "bytes": 424,
+      "sha256": "aeb0c52fae45c80a8bd8db1a2d0265f4fe1623cc71f47c1f1229ac4f5f6acb08",
+      "required_this_round": true
+    },
+    {
+      "struct": "kernfs_node",
+      "bytes": 136,
+      "sha256": "8f0b8eea368638928ccc779122c4d71930086ec7792f19938b9debb0f31691e1",
+      "required_this_round": true
+    },
+    {
+      "struct": "nsproxy",
+      "bytes": 72,
+      "sha256": "9d91c37b14aab8ad57a9f31c60abb8b0a75ade94133b7b02eef76aa390c81162",
+      "required_this_round": true
+    },
+    {
+      "struct": "cred",
+      "bytes": 176,
+      "sha256": "5867562e049c4769c7696a53d4c3bb95ee856e36bc1bfbc19e85e25aaf032175",
+      "required_this_round": true
+    },
+    {
+      "struct": "pid",
+      "bytes": 112,
+      "sha256": "f8932a90156a66fb8a11492e5b86867621734004a2936f3cb89d7adb60312c18",
+      "required_this_round": true
+    },
+    {
+      "struct": "user_namespace",
+      "bytes": 656,
+      "sha256": "3478d2fb02231ce1090cfab9f2cdf68b5aa9fc3362580eccc0f69c335fe2a543",
+      "required_this_round": true
+    },
+    {
+      "struct": "ipc_namespace",
+      "bytes": 1272,
+      "sha256": "18fc49a26bedf35fc036c5f2495f44c86d046bcc03f6bca064c574c7805182f8",
+      "required_this_round": true
+    },
+    {
+      "struct": "module_layout",
+      "bytes": 80,
+      "sha256": "92fb23e2712f2153fc20181003d1c2ec97ef5ccf5a48a98e42d7243bf6d339d4",
+      "required_this_round": true
+    }
+  ]
+}

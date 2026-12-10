@@ -1,0 +1,81 @@
+name: Ace 3 Pro / Run31 LKG 归档
+on:
+  push:
+    branches:
+      - 'feat/ace3pro-6.1.157-droidspaces'
+    paths:
+      - 'wekingchen/lkg/pjx110-1301-run31.json'
+      - '.github/workflows/wekingchen-run31-lkg.yml'
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: pjx110-1301-run31-lkg
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: 固定原始构建及安装器并核验
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p out
+          python3 - <<'PY'
+          import json,hashlib,subprocess,zipfile
+          from pathlib import Path
+          r=json.loads(Path('wekingchen/lkg/pjx110-1301-run31.json').read_text())
+          assert r['status']=='device_verified_lkg' and r['validation']['persistent_boot'] is True
+          assert r['scope']['generic_flash_allowed'] is False and r['scope']['private_root_images_archived'] is False
+          assert r['archive_tag']=='pjx110-1301-run31-lkg-r4'
+          for key,name in [('kernel','Run31-diagnostic-build.zip'),('installer','Run31-r4-installer-build.zip'),('envelope_tool','Run31-envelope-tool-build.zip')]:
+              a=r['artifacts'][key]
+              out=Path('out')/name
+              with out.open('wb') as f:
+                  subprocess.run(['gh','api',f'repos/{__import__("os").environ["GITHUB_REPOSITORY"]}/actions/artifacts/{a["artifact_id"]}/zip'],stdout=f,check=True)
+              assert hashlib.sha256(out.read_bytes()).hexdigest()==a['archive_sha256'], key
+              with zipfile.ZipFile(out) as z:
+                  assert z.testzip() is None
+                  if key=='kernel':
+                      assert hashlib.sha256(z.read('Image')).hexdigest()==a['image_sha256']
+                      for line in z.read('SHA256SUMS').decode().splitlines():
+                          h,n=line.split()
+                          assert hashlib.sha256(z.read(n)).hexdigest()==h,n
+                  elif key=='installer':
+                      n='PJX110-1301-Run31-APatch-Envelope-AnyKernel3-r4.zip'
+                      assert hashlib.sha256(z.read(n)).hexdigest()==a['zip_sha256']
+                  else:
+                      assert hashlib.sha256(z.read('prepare-run31-envelope.ps1')).hexdigest()==a['script_sha256']
+              print('PASS',key,name)
+          Path('out/LKG.json').write_text(json.dumps(r,indent=2)+'\n')
+          PY
+          (cd out && sha256sum *.zip LKG.json > SHA256SUMS)
+          cat out/SHA256SUMS
+      - name: 创建或核验 LKG 草稿归档（不公开私人镜像）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          tag=pjx110-1301-run31-lkg-r4
+          if gh release view "$tag" --json isDraft,assets > release.json 2>/dev/null; then
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('release.json').read_text())
+          assert r['isDraft'], 'Existing release is not a draft; refusing overwrite'
+          assert {a['name'] for a in r['assets']} == {p.name for p in Path('out').iterdir()}, 'Existing draft asset set differs; refusing overwrite'
+          PY
+            mkdir -p verify
+            gh release download "$tag" --dir verify
+            for f in out/*; do cmp "$f" "verify/${f##*/}"; done
+            echo 'Existing LKG archive verified, no overwrite.'
+          else
+            gh release create "$tag" out/* --draft --prerelease --target 4d02162818eb08796ccbe49148237ad1e9a55fe5 --title 'PJX110 16.0.5.1301 / Run31 r4 真机 LKG（归档）' --notes '仅限已验证设备和固件的真机基线归档。内含原始诊断构建、r4本地安装器、封装工具和验收记录；不含任何个人APatch镜像或SuperKey。原始Image不可直接刷入。未验证长期稳定、实际容器负载及原厂HMBIRD完整语义，不是通用刷机发布。'
+          fi
+          gh release view "$tag" --json isDraft,isPrerelease,assets,url

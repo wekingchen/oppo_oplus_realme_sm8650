@@ -1,0 +1,19 @@
+{
+  "reference_run": 48303974715,
+  "reference_commit": "ee12e100ddc48e9aa0ad2e16029eadf8980e7fdc",
+  "artifact_id": 16285144400,
+  "artifact_sha256": "8e84ff66a758e05b314c128c21524a09ca0d858652af48f317f4d0dd9658f5c3",
+  "image_sha256": "a2215e671928a3b4f035fc510b71f85d54584df08ece5ff5944bc1c4aa59394d",
+  "internal_sha256_files": 9,
+  "export_count": 15610,
+  "export_fingerprint": "2ca9b795ff8ecf35fcef4b450b164e2c0b7b5fd78389c41972f8101551cbe232",
+  "structure_checks": 46,
+  "structure_matches": 46,
+  "config_entries": 6048,
+  "config_drift_gate": "PASS",
+  "config_fingerprint": "3369493ae26724075430ad94794a8db260e97bd5eb1b1452a64f3c6c8e72d292",
+  "module_trust_gate": "PASS",
+  "runtime_gate": "BLOCKED",
+  "flash_allowed": false,
+  "scope": "Verified actual candidate archive and build reports; module corpus evidence from run18, not a new full runtime load validation"
+}

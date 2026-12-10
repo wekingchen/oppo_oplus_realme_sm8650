@@ -1,0 +1,60 @@
+{
+  "schema": "pjx110-device-lkg-v1",
+  "status": "device_verified_lkg",
+  "validated_at": "2026-12-10",
+  "device": "PJX110",
+  "ota": "PJX110_11.F.18_2180_202610152246",
+  "firmware": "16.0.5.1301(CN01)",
+  "slot": "a",
+  "kernelrelease": "6.1.157-android14-11-o-g00d81d97d759",
+  "build_identity": "ace3pro-4d02162818eb-48477676399-1",
+  "root": "APatch 11307 / KernelPatch 0.14.0",
+  "artifacts": {
+    "kernel": {
+      "run_id": 48477676399,
+      "artifact_id": 16370675708,
+      "commit": "4d02162818eb08796ccbe49148237ad1e9a55fe5",
+      "archive_sha256": "d2e978b7d50417096c758be054769e2c025d1aabd8f7358f957f4654ec3e6549",
+      "image_sha256": "a7aaacb39f6111884ea4183c6a3d9aebcc440c6093a7fc433037dedd6a2065e9"
+    },
+    "installer": {
+      "run_id": 48492325099,
+      "artifact_id": 16375940463,
+      "commit": "be1f22ef08c194c2b1001bab34b984fc58308b18",
+      "archive_sha256": "d1d2ff7388100bfb4bab092657f2c133242c83cbb0fcc34b12ebc17917a8e696",
+      "zip_sha256": "4e6719efe39a8fcdc289758d04127cb5e19102bf60383211104a1064f16c977d"
+    },
+    "envelope_tool": {
+      "run_id": 48491142720,
+      "artifact_id": 16374287947,
+      "commit": "6b4e5fe50a9e303b9ed2f59153bb7d4b40a8f592",
+      "archive_sha256": "97531b4b74119255d7104b011e5f2f30d2c6fdcf5b5e0b1c6c6a79b6c0299405",
+      "script_sha256": "d78313847a88084e577623e7f3f4dad55b0e7bd3debc667f193f896bf0b0d517"
+    }
+  },
+  "validation": {
+    "temporary_boot": true,
+    "stock_recovery": true,
+    "full_envelope_temporary_boot": true,
+    "persistent_boot": true,
+    "boot_completed": true,
+    "build_identity_matches": true,
+    "root_uid_zero": true,
+    "droidspaces_user_confirmed": true,
+    "full_partition_readback_matches_local": true,
+    "config_and_abi_static": true,
+    "actual_container_workload": "not_required_by_owner_not_tested",
+    "long_term_stability": "not_tested",
+    "oem_hmbird_runtime_equivalence": "not_proven",
+    "oem_signature_authentication": "not_claimed"
+  },
+  "scope": {
+    "generic_flash_allowed": false,
+    "other_devices_or_ota_supported": false,
+    "private_root_images_archived": false,
+    "private_hashes_archived": false,
+    "old_zero_tail_installer": "withdrawn",
+    "diagnostic_gates_unchanged": true
+  },
+  "archive_tag": "pjx110-1301-run31-lkg-r4"
+}

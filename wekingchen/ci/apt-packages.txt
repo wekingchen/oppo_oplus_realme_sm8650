@@ -1,0 +1,8 @@
+bc
+bison
+flex
+libssl-dev
+libelf-dev
+dwarves
+gcc-aarch64-linux-gnu
+unzip

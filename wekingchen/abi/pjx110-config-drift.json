@@ -1,0 +1,55 @@
+{
+  "reference_run": 48252242721,
+  "reference_commit": "36421054d6035f6034759d662b941c6af0ec8e40",
+  "stock_config_entries": 6043,
+  "candidate_config_entries": 6048,
+  "stock_normalized_sha256": "68359198ae845d25cd390627c7d18dc4db7e84c57811671d9fbce209fd87983d",
+  "candidate_normalized_sha256": "3369493ae26724075430ad94794a8db260e97bd5eb1b1452a64f3c6c8e72d292",
+  "categories": {
+    "droidspaces": [
+      "DEVTMPFS",
+      "DEVTMPFS_MOUNT",
+      "DEVTMPFS_SAFE",
+      "NETFILTER_XT_MATCH_ADDRTYPE",
+      "NTSYNC",
+      "PID_NS",
+      "SYSVIPC",
+      "SYSVIPC_COMPAT",
+      "SYSVIPC_SYSCTL",
+      "USER_NS"
+    ],
+    "toolchain": [
+      "ARCH_SUPPORTS_PGO_CLANG",
+      "AS_VERSION",
+      "CC_VERSION_TEXT",
+      "CLANG_VERSION",
+      "LLD_VERSION",
+      "PAHOLE_HAS_LANG_EXCLUDE",
+      "PAHOLE_VERSION"
+    ],
+    "release_identity": [
+      "LOCALVERSION",
+      "LOCALVERSION_AUTO",
+      "MODULE_SCMVERSION"
+    ],
+    "module_trust": [
+      "SYSTEM_TRUSTED_KEYS"
+    ],
+    "export_policy": [
+      "TRIM_UNUSED_KSYMS",
+      "UNUSED_KSYMS_WHITELIST"
+    ],
+    "scheduler_unresolved": [
+      "DYNAMIC_WALT_SUPPORT",
+      "EXT_GROUP_SCHED",
+      "HMBIRD_SCHED",
+      "SCHED_CLASS_EXT",
+      "SLIM_SCHED"
+    ]
+  },
+  "notes": [
+    "Pinned actual candidate config, not approval of all stock differences.",
+    "No implicit config rebaseline. Any change requires review against stock and candidate.",
+    "Scheduler runtime and full module coverage remain blocked."
+  ]
+}

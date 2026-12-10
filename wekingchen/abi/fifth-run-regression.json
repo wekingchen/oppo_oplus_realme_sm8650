@@ -1,0 +1,15 @@
+{
+  "reference_run": 48090600699,
+  "reference_commit": "5b23c6f1082e42e1400e5707e0317bb190b3b3ff",
+  "reference_count": 15579,
+  "reference_sha256": "b764b03de307dbce746480be7b0b5970fc46f976112b91a09277b5f9ac2d7d4d",
+  "planned_new_exports": [
+    "task_is_scx",
+    "__tracepoint_android_vh_hmbird_init_task",
+    "__traceiter_android_vh_hmbird_init_task",
+    "__SCK__tp_func_android_vh_hmbird_init_task",
+    "__tracepoint_android_vh_scx_select_cpu_dfl",
+    "__traceiter_android_vh_scx_select_cpu_dfl",
+    "__SCK__tp_func_android_vh_scx_select_cpu_dfl"
+  ]
+}

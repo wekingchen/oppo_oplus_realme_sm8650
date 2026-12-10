@@ -1,0 +1,33 @@
+name: Ace 3 Pro / 快速检查
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+      - 'feat/**'
+      - 'fix/**'
+    paths:
+      - 'wekingchen/**'
+      - '.github/workflows/wekingchen-*.yml'
+  pull_request:
+    branches:
+      - dev
+    paths:
+      - 'wekingchen/**'
+      - '.github/workflows/wekingchen-*.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ace3pro-quick-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 隔离、脚本、单测和固定源码补丁预检
+        run: bash wekingchen/ci/check.sh

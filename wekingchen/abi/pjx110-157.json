@@ -1,0 +1,38 @@
+{
+  "kernelrelease": "6.1.157-android14-11-o-g00d81d97d759",
+  "config": {
+    "CONFIG_HMBIRD_SCHED": "y",
+    "CONFIG_SLIM_SCHED": "n",
+    "CONFIG_MODVERSIONS": "y",
+    "CONFIG_CFS_BANDWIDTH": "n",
+    "CONFIG_CGROUP_PIDS": "n",
+    "CONFIG_SYSVIPC": "y",
+    "CONFIG_PID_NS": "y",
+    "CONFIG_IPC_NS": "y",
+    "CONFIG_USER_NS": "y",
+    "CONFIG_DEVTMPFS": "y",
+    "CONFIG_NTSYNC": "y"
+  },
+  "modules": {
+    "oplus_bsp_sched_ext.ko": {
+      "iso_masks": "0xcb6a4c44",
+      "__tracepoint_android_vh_tick_nohz_idle_stop_tick": "0x2171632e",
+      "ext_module_loaded": "0x2d91f265",
+      "__scx_ops_enabled": "0x85f027ab",
+      "__tracepoint_android_vh_hmbird_update_load": "0x8a22b883",
+      "__tracepoint_android_vh_hmbird_init_task": "0x03e2ecc2",
+      "__tracepoint_android_vh_hmbird_update_load_enable": "0x22baf67d",
+      "__tracepoint_android_vh_get_util": "0x174e18ef",
+      "task_is_scx": "0xb3071c68",
+      "scx_get_md_info": "0x35454d24",
+      "non_ext_task": "0xfd0701e9",
+      "hmbird_dir": "0x947ca90f"
+    },
+    "oplus_bsp_game_opt.ko": {
+      "__tracepoint_android_vh_scx_select_cpu_dfl": "0xd0e17a3f",
+      "__tracepoint_android_vh_check_preempt_curr_scx": "0xd3b224f0",
+      "__tracepoint_android_vh_scx_cpu_exclusive": "0x94c00a33",
+      "__tracepoint_android_vh_scx_consume_dsq_allowed": "0x72424a87"
+    }
+  }
+}
