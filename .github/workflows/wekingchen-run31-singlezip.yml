@@ -1,0 +1,79 @@
+name: Ace 3 Pro / 单 ZIP 只读复现验证
+on:
+  push:
+    branches:
+      - 'feat/ace3pro-single-zip'
+    paths:
+      - 'wekingchen/installer/run31-singlezip-verify.sh'
+      - 'wekingchen/test_run31_singlezip.py'
+      - '.github/workflows/wekingchen-run31-singlezip.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 只读门禁和失败场景
+        run: |
+          bash -n wekingchen/installer/run31-singlezip-verify.sh
+          python3 -m unittest discover -s wekingchen -p 'test_run31_singlezip.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: osm0sis/AnyKernel3
+          ref: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+          path: _ak3
+          persist-credentials: false
+      - name: 获取固定原始 Run31 镜像并校验
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p _input _package out
+          if ! gh release download pjx110-1301-run31-lkg-r4 --pattern Run31-diagnostic-build.zip --dir _input; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16370675708/zip" > _input/Run31-diagnostic-build.zip
+          fi
+          python3 - <<'PY'
+          import hashlib,zipfile
+          from pathlib import Path
+          a=Path('_input/Run31-diagnostic-build.zip')
+          assert hashlib.sha256(a.read_bytes()).hexdigest()=='d2e978b7d50417096c758be054769e2c025d1aabd8f7358f957f4654ec3e6549'
+          with zipfile.ZipFile(a) as z:
+              assert z.testzip() is None
+              raw=z.read('Image')
+          assert len(raw)==36174336
+          assert hashlib.sha256(raw).hexdigest()=='a7aaacb39f6111884ea4183c6a3d9aebcc440c6093a7fc433037dedd6a2065e9'
+          Path('_package/run31-Image').write_bytes(raw)
+          PY
+          test "$(git -C _ak3 rev-parse HEAD)" = 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+          cp -a _ak3/META-INF _ak3/tools _ak3/LICENSE _package/
+          cp wekingchen/installer/run31-singlezip-verify.sh _package/anykernel.sh
+          chmod 755 _package/anykernel.sh _package/META-INF/com/google/android/update-binary
+          printf '%s\n' 'PJX110 / Run31 single ZIP READ-ONLY reproduction' 'No partition writes. No reboot.' > _package/banner
+          (cd _package && zip -qr ../out/PJX110-1301-Run31-SingleZIP-READONLY-v1.zip .)
+          python3 - <<'PY'
+          import hashlib,zipfile
+          from pathlib import Path
+          p=Path('out/PJX110-1301-Run31-SingleZIP-READONLY-v1.zip')
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              s=z.read('anykernel.sh')
+              assert s==Path('wekingchen/installer/run31-singlezip-verify.sh').read_bytes()
+              assert b'of="$BLOCK"' not in s
+              assert b'REPRODUCTION PASS' in s
+              assert hashlib.sha256(z.read('run31-Image')).hexdigest()=='a7aaacb39f6111884ea4183c6a3d9aebcc440c6093a7fc433037dedd6a2065e9'
+              assert not any(n.lower().endswith(('.img','.ko','.apk')) for n in z.namelist())
+          print('PASS exact Run31 payload and read-only installer ZIP')
+          PY
+          (cd out && sha256sum *.zip > SHA256SUMS)
+          cat out/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PJX110-1301-Run31-SingleZIP-READONLY-v1
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
