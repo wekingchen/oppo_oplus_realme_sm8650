@@ -19,7 +19,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 class InstallerTests(unittest.TestCase):
-    def fixture(self, root, scenario):
+    def fixture(self, root, scenario, preflight=False):
         old = b"O" * SIZE
         image = bytearray(IMAGE_SIZE)
         image[:8] = b"ANDROID!"
@@ -88,7 +88,7 @@ if [ "$a" = "of={block}" ] && [ ! -f "{root}/failed" ]; then
 fi
 done
 exec /bin/dd "$@" """)
-        s = SCRIPT.read_text()
+        s = (SCRIPT.with_name('run31-preflight.sh') if preflight else SCRIPT).read_text()
         substitutions = {
             "BLOCK=/dev/block/by-name/boot_a": f"BLOCK={block}",
             "INPUT=/data/media/0/Download/boot-run31-apatch.img": f"INPUT={inp}",
@@ -109,8 +109,31 @@ exec /bin/dd "$@" """)
         p=root/"install.sh"
         p.write_text(s)
         env=dict(os.environ, PATH=str(root/"bin")+":"+os.environ["PATH"])
-        result=subprocess.run(["/bin/sh",str(p)],env=env,capture_output=True,text=True,timeout=20)
+        with (root/"ui.log").open("w") as ui:
+            env["OUTFD"] = str(ui.fileno())
+            result=subprocess.run(["/bin/sh",str(p)],env=env,pass_fds=(ui.fileno(),),capture_output=True,text=True,timeout=20)
+        lines=(root/"ui.log").read_text().splitlines()
+        self.assertTrue(lines, result.stderr)
+        for line in lines:
+            self.assertTrue(line.startswith("ui_print "), repr(line))
+            self.assertGreaterEqual(len(line),9)
+            self.assertTrue(line[9:])
         return result,block.read_bytes(),old,bytes(image)+bytes(SIZE-IMAGE_SIZE),list((root/"tmp").iterdir())
+    def test_read_only_preflight(self):
+        source = SCRIPT.with_name("run31-preflight.sh").read_text()
+        self.assertNotIn('of="$BLOCK"', source)
+        self.assertNotIn("writing=1", source)
+        for scenario in ("success","raw_unlock","wrong_old","wrong_new","wrong_banner","wrong_slot","wrong_ota","raw_locked","raw_conflict","unknown_unlock","prop_conflict"):
+            with self.subTest(scenario=scenario),tempfile.TemporaryDirectory() as tmp:
+                r,actual,old,new,remaining=self.fixture(Path(tmp),scenario,preflight=True)
+                self.assertEqual(actual,old)
+                self.assertFalse(remaining)
+                if scenario in ("success","raw_unlock"):
+                    self.assertEqual(r.returncode,0,r.stderr)
+                    self.assertIn("PREFLIGHT PASS",r.stderr)
+                else:
+                    self.assertNotEqual(r.returncode,0,r.stderr)
+                    self.assertNotIn("PREFLIGHT PASS",r.stderr)
     def test_success(self):
         with tempfile.TemporaryDirectory() as tmp:
             r,actual,old,new,remaining=self.fixture(Path(tmp),"success")
