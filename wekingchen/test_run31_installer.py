@@ -37,6 +37,20 @@ class InstallerTests(unittest.TestCase):
         if scenario == "wrong_new": new_hash = "0"*64
         manifest.write_text(old_hash+"\n"+new_hash+"\n")
         (root/"version").write_bytes(STOCK)
+        raw_states = {
+            "raw_unlock": 'androidboot.vbmeta.device_state = "unlocked"\nandroidboot.verifiedbootstate = "orange"\n',
+            "raw_locked": 'androidboot.flash.locked = "1"\n',
+            "raw_conflict": 'androidboot.flash.locked = "1"\nandroidboot.verifiedbootstate = "orange"\n',
+        }
+        (root/"bootconfig").write_text(raw_states.get(scenario, ""))
+        (root/"cmdline").write_text("androidboot.verifiedbootstate=orange" if scenario == "cmdline_unlock" else "")
+        prop_state = "unlocked"
+        verified_state = ""
+        if scenario in ("raw_unlock", "cmdline_unlock", "raw_locked", "raw_conflict"):
+            prop_state = "locked" if scenario in ("raw_unlock", "cmdline_unlock") else "unlocked"
+        if scenario in ("prop_orange", "unknown_unlock", "prop_conflict"):
+            prop_state = "locked" if scenario == "prop_conflict" else ""
+            verified_state = "orange" if scenario != "unknown_unlock" else ""
         (root/"bin").mkdir()
         (root/"tmp").mkdir()
         def tool(name, code):
@@ -53,7 +67,8 @@ sys.boot_completed) echo 1;;
 ro.product.model) echo PJX110;;
 ro.build.version.ota) echo {ota};;
 ro.boot.slot_suffix) echo {slot};;
-ro.boot.vbmeta.device_state) echo unlocked;;
+ro.boot.vbmeta.device_state) echo {prop_state};;
+ro.boot.verifiedbootstate) echo {verified_state};;
 esac""")
         if scenario == "write_failure":
             tool("dd", f"""for a in "$@"; do
@@ -82,6 +97,8 @@ exec /bin/dd "$@" """)
             "IMAGE_SIZE=36483072": f"IMAGE_SIZE={IMAGE_SIZE}",
             "KERNEL_SIZE=36475488": f"KERNEL_SIZE={KERNEL_SIZE}",
             " /proc/version": f" {root}/version",
+            "BOOTCONFIG=/proc/bootconfig": f"BOOTCONFIG={root}/bootconfig",
+            "CMDLINE=/proc/cmdline": f"CMDLINE={root}/cmdline",
             '[ -b "$BLOCK" ]': '[ -f "$BLOCK" ]',
             "/data/local/tmp/pjx110-run31.XXXXXX": f"{root}/tmp/pjx110-run31.XXXXXX"
         }
@@ -101,8 +118,16 @@ exec /bin/dd "$@" """)
             self.assertEqual(actual,new)
             self.assertIn("INSTALL PASS",r.stderr)
             self.assertFalse(remaining)
+    def test_alternative_unlock_evidence(self):
+        for scenario in ("raw_unlock", "cmdline_unlock", "prop_orange"):
+            with self.subTest(scenario=scenario),tempfile.TemporaryDirectory() as tmp:
+                r,actual,old,new,remaining=self.fixture(Path(tmp),scenario)
+                self.assertEqual(r.returncode,0,r.stderr)
+                self.assertEqual(actual,new)
+                self.assertIn("INSTALL PASS",r.stderr)
+                self.assertFalse(remaining)
     def test_preflight_refusals(self):
-        for scenario in ("wrong_old","wrong_new","wrong_banner","wrong_slot","wrong_ota"):
+        for scenario in ("wrong_old","wrong_new","wrong_banner","wrong_slot","wrong_ota","raw_locked","raw_conflict","unknown_unlock","prop_conflict"):
             with self.subTest(scenario=scenario),tempfile.TemporaryDirectory() as tmp:
                 r,actual,old,new,remaining=self.fixture(Path(tmp),scenario)
                 self.assertNotEqual(r.returncode,0,r.stderr)
