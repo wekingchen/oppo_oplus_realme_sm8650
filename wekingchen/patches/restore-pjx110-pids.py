@@ -46,13 +46,20 @@ static inline struct pjx110_cset_pids *pjx110_cset_tail(struct css_set *cset)
 	return (void *)(cset + 1);
 }
 
+/* Use the exact same overflow-safe offset for allocating and locating
+ * the private slot; no object pointer is needed before allocation. */
+static inline size_t pjx110_cgrp_base_size(int level)
+{
+	return struct_size((struct cgroup *)NULL, ancestors, (size_t)level + 1);
+}
+
 static inline struct pjx110_cgrp_pids *pjx110_cgrp_tail(struct cgroup *cgrp)
 {
 	if (cgrp == &cgrp_dfl_root.cgrp)
 		return &pjx110_dfl_cgrp_pids;
 	if (cgrp == &cgrp->root->cgrp)
 		return (void *)(cgrp->root + 1);
-	return (void *)cgrp + struct_size(cgrp, ancestors, cgrp->level + 1);
+	return (void *)cgrp + pjx110_cgrp_base_size(cgrp->level);
 }
 
 /* Return addresses to preserve lvalue, RCU and list operation semantics. */
@@ -102,7 +109,7 @@ static inline size_t pjx110_cgrp_alloc_size(int level)
 {
 	/* Size depends only on the type and ancestor count, not an object
 	 * which has yet to be allocated. Preserve overflow-safe sizing. */
-	return size_add(struct_size((struct cgroup *)NULL, ancestors, (size_t)level + 1),
+	return size_add(pjx110_cgrp_base_size(level),
 			sizeof(struct pjx110_cgrp_pids));
 }
 
@@ -249,6 +256,7 @@ def external_inventory(root):
     result = []
     direct = re.compile(r"\bCGROUP_SUBSYS_COUNT\b|\bpids_cgrp_id\b|\be_cset_node\b|\be_csets\b")
     css = re.compile(r"(?:->|\.)\s*subsys\s*\[")
+    generic = re.compile(r"\b(?:task_css(?:_check|_is_root)?|task_get_css|task_cgroup|for_each_subsys)\s*\(")
     excluded = set(PATHS)
     for folder, dirs, names in os.walk(root, followlinks=False):
         dirs[:] = sorted(d for d in dirs if d not in (".git", "out"))
@@ -260,7 +268,7 @@ def external_inventory(root):
             if rel in excluded or p.is_symlink():
                 continue
             for lineno, line in enumerate(p.read_text(errors="replace").splitlines(),1):
-                if direct.search(line) or (css.search(line) and
+                if direct.search(line) or generic.search(line) or (css.search(line) and
                     re.search(r"cset|css_set|cgrp|cgroup",line)):
                     result.append({"file":rel,"line":lineno,"source":line.strip()})
     return result
