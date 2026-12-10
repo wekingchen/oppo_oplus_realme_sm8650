@@ -9,6 +9,8 @@ Root/static objects and dynamically allocated tails have distinct storage.
 This is pinned-source work; passing BTF/CRC alone does not prove runtime safety.
 """
 import argparse
+import json
+import os
 import re
 from pathlib import Path
 
@@ -130,7 +132,7 @@ def transform(files):
     subsys = once(subsys, "#if IS_ENABLED(CONFIG_CGROUP_PIDS)\nSUBSYS(pids)",
                   "#if IS_ENABLED(CONFIG_CGROUP_PIDS) && !defined(PJX110_LEGACY_SUBSYS_ENUM)\nSUBSYS(pids)")
     internal = internal.replace("CGROUP_SUBSYS_COUNT", "PJX110_CGROUP_SUBSYS_COUNT")
-    internal = once(internal, "#define TRACE_CGROUP_PATH_LEN 1024", HELPERS +
+    internal = once(internal, "#define TRACE_CGROUP_PATH_LEN 1024", "#include <linux/overflow.h>\n" + HELPERS +
                     "\n#define TRACE_CGROUP_PATH_LEN 1024")
     core = core.replace("CGROUP_SUBSYS_COUNT", "PJX110_CGROUP_SUBSYS_COUNT")
     core = once(core, "EXPORT_SYMBOL_GPL(cgrp_dfl_root);",
@@ -240,10 +242,34 @@ def transform(files):
         raise ValueError("unconverted list member offset")
     return dict(zip(PATHS,(defs,subsys,internal,core,v1,pids)))
 
+def external_inventory(root):
+    """Report potential users outside transformed sources; not runtime proof."""
+    result = []
+    direct = re.compile(r"\bCGROUP_SUBSYS_COUNT\b|\bpids_cgrp_id\b|\be_cset_node\b|\be_csets\b")
+    css = re.compile(r"(?:->|\.)\s*subsys\s*\[")
+    excluded = set(PATHS)
+    for folder, dirs, names in os.walk(root, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if d not in (".git", "out"))
+        for name in sorted(names):
+            if not name.endswith((".c", ".h")):
+                continue
+            p = Path(folder)/name
+            rel = p.relative_to(root).as_posix()
+            if rel in excluded or p.is_symlink():
+                continue
+            for lineno, line in enumerate(p.read_text(errors="replace").splitlines(),1):
+                if direct.search(line) or (css.search(line) and
+                    re.search(r"cset|css_set|cgrp|cgroup",line)):
+                    result.append({"file":rel,"line":lineno,"source":line.strip()})
+    return result
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("root",type=Path)
+    p.add_argument("--inventory",type=Path)
     a=p.parse_args()
+    if a.inventory:
+        a.inventory.write_text(json.dumps(external_inventory(a.root),indent=2)+"\n")
     result=transform({n:(a.root/n).read_text() for n in PATHS})
     for n,s in result.items():
         (a.root/n).write_text(s)
