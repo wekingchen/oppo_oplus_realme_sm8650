@@ -53,7 +53,29 @@ unlock_check() {
         "androidboot.vbmeta.device_state=$(getprop ro.boot.vbmeta.device_state)" \
         "androidboot.flash.locked=$(getprop ro.boot.flash.locked)" \
         "androidboot.verifiedbootstate=$(getprop ro.boot.verifiedbootstate)")
-    positive='^androidboot\.(vbmeta\.device_state=unlocked|flash\.locked=0|verifiedbootstate=orange)
+    positive='^androidboot\.(vbmeta\.device_state=unlocked|flash\.locked=0|verifiedbootstate=orange)$'
+    negative='^androidboot\.(vbmeta\.device_state=locked|flash\.locked=1|verifiedbootstate=(green|yellow|red))$'
+    # Explicit negative raw evidence always blocks; do not bypass a locked device.
+    if printf '%s\n' "$raw" | grep -Eq "$negative"; then
+        fail 'Bootloader-provided state is locked or contradictory'
+    fi
+    if printf '%s\n' "$raw" | grep -Eq "$positive"; then
+        info 'Bootloader unlock confirmed by kernel boot parameters'
+        if printf '%s\n' "$props" | grep -Eq "$negative"; then
+            info 'Android properties disagree with boot parameters; using bootloader-provided state'
+        fi
+        return 0
+    fi
+    if printf '%s\n' "$props" | grep -Eq "$negative"; then
+        fail 'Android reports locked state and no positive bootloader parameter was found'
+    fi
+    if printf '%s\n' "$props" | grep -Eq "$positive"; then
+        info 'Bootloader unlock confirmed by Android properties'
+        return 0
+    fi
+    fail 'Unlock state unavailable: check bootconfig/cmdline and bootloader; no write performed'
+}
+
 hash() { sha256sum "$1" | awk '{print $1}'; }
 is_hash() { [ "${#1}" = 64 ] && printf '%s\n' "$1" | grep -Eq '^[0-9a-f]{64}$'; }
 [ "$(id -u)" = 0 ] || fail 'Root required'
