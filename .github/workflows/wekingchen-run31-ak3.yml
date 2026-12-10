@@ -1,4 +1,4 @@
-name: Ace 3 Pro / Run31 APatch 专用安装包
+name: Ace 3 Pro / Run31 只读预检（持久安装暂停）
 on:
   workflow_dispatch:
   push:
@@ -36,30 +36,28 @@ jobs:
           test "$(git -C _ak3 rev-parse HEAD)" = 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
           mkdir -p _package out
           cp -a _ak3/META-INF _ak3/tools _ak3/LICENSE _package/
-          cp wekingchen/installer/run31-anykernel.sh _package/anykernel.sh
+          cp wekingchen/installer/run31-preflight.sh _package/anykernel.sh
           chmod 755 _package/anykernel.sh _package/META-INF/com/google/android/update-binary
-          printf '%s\n' 'PJX110 / ColorOS 16.0.5.1301 / Run31 / INSTALL r3' 'Local APatch-patched boot image required.' > _package/banner
-          (cd _package && zip -qr ../out/PJX110-1301-Run31-APatch-AnyKernel3-r3.zip .)
-          unzip -t out/PJX110-1301-Run31-APatch-AnyKernel3-r3.zip
+          printf '%s\n' 'PJX110 / ColorOS 16.0.5.1301 / Run31 / READ-ONLY preflight r3' 'Local APatch-patched boot image required.' > _package/banner
+          (cd _package && zip -qr ../out/PJX110-1301-Run31-READONLY-Preflight-r3.zip .)
+          unzip -t out/PJX110-1301-Run31-READONLY-Preflight-r3.zip
           python3 - <<'PY'
           from zipfile import ZipFile
           from pathlib import Path
-          with ZipFile('out/PJX110-1301-Run31-APatch-AnyKernel3-r3.zip') as z:
+          with ZipFile('out/PJX110-1301-Run31-READONLY-Preflight-r3.zip') as z:
               assert z.testzip() is None
-              assert z.read('anykernel.sh') == Path('wekingchen/installer/run31-anykernel.sh').read_bytes()
+              assert z.read('anykernel.sh') == Path('wekingchen/installer/run31-preflight.sh').read_bytes()
               assert 'META-INF/com/google/android/update-binary' in z.namelist()
               assert 'META-INF/com/google/android/updater-script' in z.namelist()
               assert 'LICENSE' in z.namelist()
               assert not any(n.endswith(('.img','.ko')) for n in z.namelist())
-              assert z.read('anykernel.sh').count(b'of="$BLOCK"') == 2
-              assert b'INSTALL PASS: full boot_a readback verified.' in z.read('anykernel.sh')
-              assert b'ui_print %s\\nui_print' not in z.read('anykernel.sh')
+              assert b'of="$BLOCK"' not in z.read('anykernel.sh')
           PY
           (cd out && sha256sum *.zip > SHA256SUMS)
           cat out/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: PJX110-1301-Run31-APatch-AnyKernel3-r3
+          name: PJX110-1301-Run31-READONLY-Preflight-r3
           path: out/
           if-no-files-found: error
           retention-days: 30
