@@ -1,0 +1,41 @@
+{
+  "schema": "pjx110-singlezip-device-acceptance-v1",
+  "validated_at": "2026-12-10",
+  "status": "device_verified",
+  "kernel_lkg": "pjx110-1301-run31.json",
+  "device": "PJX110",
+  "firmware": "16.0.5.1301(CN01)",
+  "slot": "a",
+  "manager_version": 11307,
+  "kernelpatch_version": "0.14.0",
+  "installer": {
+    "version": "v4 PERSONAL",
+    "source_commit": "50dd099abdf0d9d41347fe1fb6bc9d658b500915",
+    "source_blob": "31658d1204eab29503aff37791423bec621508cc",
+    "validation_run": 48512356304,
+    "personal_package_retained_offline": true,
+    "package_name": "PJX110-1301-Run31-SingleZIP-v4-PERSONAL.zip"
+  },
+  "validation": {
+    "automatic_patch_and_repack": true,
+    "exact_target_partition": true,
+    "persistent_boot": true,
+    "boot_completed": true,
+    "build_identity_matches": true,
+    "root_uid_zero": true,
+    "droidspaces_user_confirmed": true,
+    "original_backup_matches_pc": true,
+    "prior_local_enrollment_not_required": true,
+    "clean_data_first_install": "not_device_tested",
+    "long_term_stability": "not_tested",
+    "actual_container_workload": "not_required_by_owner_not_tested"
+  },
+  "scope": {
+    "personal_exact_boot_transition_only": true,
+    "other_firmware_or_apatch_configuration_supported": false,
+    "private_hashes_archived": false,
+    "private_root_images_archived": false,
+    "original_lkg_unchanged": true
+  },
+  "backup_path": "/data/adb/pjx110-run31-singlezip-v4/original-boot.img"
+}
