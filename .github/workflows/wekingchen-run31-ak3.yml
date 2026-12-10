@@ -36,13 +36,13 @@ jobs:
           cp -a _ak3/META-INF _ak3/tools _ak3/LICENSE _package/
           cp wekingchen/installer/run31-anykernel.sh _package/anykernel.sh
           chmod 755 _package/anykernel.sh _package/META-INF/com/google/android/update-binary
-          printf '%s\n' 'PJX110 / ColorOS 16.0.5.1301 / Run31' 'Local APatch-patched boot image required.' > _package/banner
-          (cd _package && zip -qr ../out/PJX110-1301-Run31-APatch-AnyKernel3.zip .)
-          unzip -t out/PJX110-1301-Run31-APatch-AnyKernel3.zip
+          printf '%s\n' 'PJX110 / ColorOS 16.0.5.1301 / Run31 / installer r2' 'Local APatch-patched boot image required.' > _package/banner
+          (cd _package && zip -qr ../out/PJX110-1301-Run31-APatch-AnyKernel3-r2.zip .)
+          unzip -t out/PJX110-1301-Run31-APatch-AnyKernel3-r2.zip
           python3 - <<'PY'
           from zipfile import ZipFile
           from pathlib import Path
-          with ZipFile('out/PJX110-1301-Run31-APatch-AnyKernel3.zip') as z:
+          with ZipFile('out/PJX110-1301-Run31-APatch-AnyKernel3-r2.zip') as z:
               assert z.testzip() is None
               assert z.read('anykernel.sh') == Path('wekingchen/installer/run31-anykernel.sh').read_bytes()
               assert 'META-INF/com/google/android/update-binary' in z.namelist()
@@ -54,7 +54,7 @@ jobs:
           cat out/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: PJX110-1301-Run31-APatch-AnyKernel3
+          name: PJX110-1301-Run31-APatch-AnyKernel3-r2
           path: out/
           if-no-files-found: error
           retention-days: 30
