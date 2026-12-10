@@ -76,12 +76,12 @@ python3 "$ROOT/wekingchen/tools/audit_module_trust.py" --prepare "$PWD"
 scripts/config --file "$cfg" --set-str SYSTEM_TRUSTED_KEYS "certs/pjx110-stock-module.pem"
 required=(SYSVIPC POSIX_MQUEUE NAMESPACES PID_NS IPC_NS UTS_NS USER_NS DEVTMPFS NET_NS VETH BRIDGE NETFILTER_XT_MATCH_ADDRTYPE NTSYNC MODVERSIONS PROC_FS)
 # Targeted follow-up to the device-tested Run26, with exact config delta auditing.
-required+=(MACVLAN IP6_NF_NAT IP6_NF_TARGET_MASQUERADE CFS_BANDWIDTH CGROUP_PIDS)
+required+=(MACVLAN IP6_NF_NAT IP6_NF_TARGET_MASQUERADE)
 for option in "${required[@]}"; do
   scripts/config --file "$cfg" --enable "$option"
 done
 # Keep scheduler implementation, trust and MODVERSIONS unchanged.
-# Only the five explicit DroidSpaces options are newly enabled.
+# Keep CPU/PID limits disabled until their actual KABI changes are resolved.
 # Unique /proc/version identity for later RAM-boot verification, without changing UTS_RELEASE.
 commit="$(git -C "$ROOT" rev-parse HEAD)"
 if [[ "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ && "${GITHUB_RUN_ATTEMPT:-}" =~ ^[0-9]+$ ]]; then
@@ -97,7 +97,7 @@ for option in "${required[@]}"; do
   grep -qx "CONFIG_$option=y" out/.config || { echo "Missing CONFIG_$option=y"; exit 1; }
 done
 cp out/.config "$REPORT/kernel.config"
-python3 "$ROOT/wekingchen/audit_config_drift.py" "$REPORT" --droidspaces-full
+python3 "$ROOT/wekingchen/audit_config_drift.py" "$REPORT" --droidspaces-network
 make -j"$(nproc)" "${make_args[@]}" Image
 symvers=out/vmlinux.symvers
 if [[ ! -s "$symvers" ]]; then symvers=out/Module.symvers; fi
@@ -116,7 +116,7 @@ python3 "$ROOT/wekingchen/tools/temporary_boot_identity.py" manifest \
   --system-map out/System.map
 python3 "$ROOT/wekingchen/audit_abi.py" "$REPORT"
 regression_status=0
-python3 "$ROOT/wekingchen/audit_regression.py" "$REPORT" || regression_status=$?
+python3 "$ROOT/wekingchen/audit_regression.py" "$REPORT" --droidspaces-network || regression_status=$?
 layout_status=0
 python3 "$ROOT/wekingchen/audit_layout.py" "$REPORT" || layout_status=$?
 trust_status=0
