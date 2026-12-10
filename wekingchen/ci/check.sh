@@ -14,7 +14,7 @@ common="$(sed -nE 's/^COMMON=([0-9a-f]{40})$/\1/p' wekingchen/build.sh)"
 [[ "$common" =~ ^[0-9a-f]{40}$ ]]
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-for rel in include/trace/hooks/sched.h kernel/sched/vendor_hooks.c kernel/time/tick-sched.c kernel/sched/ext.c kernel/sched/ext.h kernel/sched/debug.c kernel/sched/fair.c kernel/sched/pelt.h kernel/sched/sched.h kernel/sched/core.c kernel/fork.c include/linux/sched.h include/linux/sched/ext.h block/blk-mq.c; do
+for rel in include/linux/cgroup-defs.h include/linux/cgroup_subsys.h kernel/cgroup/cgroup-internal.h kernel/cgroup/cgroup.c kernel/cgroup/cgroup-v1.c kernel/cgroup/pids.c include/trace/hooks/sched.h kernel/sched/vendor_hooks.c kernel/time/tick-sched.c kernel/sched/ext.c kernel/sched/ext.h kernel/sched/debug.c kernel/sched/fair.c kernel/sched/pelt.h kernel/sched/sched.h kernel/sched/core.c kernel/fork.c include/linux/sched.h include/linux/sched/ext.h block/blk-mq.c; do
   mkdir -p "$tmp/$(dirname "$rel")"
   curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 90 \
     "https://raw.githubusercontent.com/OnePlusOSS/android_kernel_common_oneplus_sm8635/$common/$rel" -o "$tmp/$rel"
@@ -37,6 +37,7 @@ python3 wekingchen/patches/restore-pjx110-idle-policy.py "$tmp"
 python3 wekingchen/patches/restore-pjx110-provider-exit.py "$tmp"
 python3 wekingchen/patches/restore-pjx110-task-lifetime.py "$tmp"
 python3 wekingchen/patches/restore-pjx110-cfs-bandwidth.py "$tmp"
+python3 wekingchen/patches/restore-pjx110-pids.py "$tmp"
 # Check the real fork caller and error-unwind labels, not only patch fixtures.
 python3 - "$tmp" <<'PY'
 import sys
@@ -88,4 +89,4 @@ ordered(ext, "SCX allocation and publication",
         "list_add_tail(&p->scx->tasks_node, &scx_tasks);")
 print("Pinned-source fork ownership/unwind contracts passed")
 PY
-echo "Quick checks and pinned-source SCX lifetime / CFS storage preflight passed"
+echo "Quick checks and pinned-source SCX lifetime / CFS / PID storage preflight passed"
