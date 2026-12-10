@@ -128,3 +128,26 @@ class ConfigDriftTests(unittest.TestCase):
                 bad[k]="n" if cpu[k]=="y" else "y"
                 self.assertEqual(inspect_cpu(bad,baseline)["config_drift_gate"],"BLOCKED")
             self.assertEqual(inspect_cpu(dict(cpu,CONFIG_UNPLANNED="y"),baseline)["config_drift_gate"],"BLOCKED")
+
+    def test_full_pid_exports_are_exact_and_prior_abi_is_pinned(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        from audit_regression import inspect as inspect_exports, full_baseline, NETWORK_EXPORTS, PID_EXPORTS
+        old = "0x00000001\tbase\tvmlinux\tEXPORT_SYMBOL\n"
+        baseline = full_baseline({"reference_run":1,"reference_count":1,
+                    "reference_sha256":hashlib.sha256(old.encode()).hexdigest(),
+                    "planned_new_exports":[],"planned_expected_crcs":{}})
+        network = "".join("0x00000002\t"+n+"\tvmlinux\tEXPORT_SYMBOL_GPL\n" for n in NETWORK_EXPORTS)
+        pid = "".join(crc+"\t"+n+"\tvmlinux\tEXPORT_SYMBOL_GPL\n" for n,crc in PID_EXPORTS.items())
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/"symvers"
+            good = old+network+pid
+            p.write_text(good)
+            self.assertEqual(inspect_exports(p,baseline)["regression_gate"],"PASS")
+            for bad in (old+network,
+                        good.replace("0xe60a5e8d","0x00000003"),
+                        good.replace("0x00000001","0x00000003"),
+                        good+"0x00000003\tunplanned\tvmlinux\tEXPORT_SYMBOL\n"):
+                p.write_text(bad)
+                self.assertEqual(inspect_exports(p,baseline)["regression_gate"],"BLOCKED")
