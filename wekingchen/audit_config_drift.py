@@ -105,6 +105,13 @@ def inspect_network(cfg, baseline, stock=None):
     return inspect_delta(cfg, baseline, stock, NETWORK_DELTA, NETWORK_SHA256,
                          "droidspaces-network-experiment")
 
+CPU_DELTA = {**NETWORK_DELTA, "CONFIG_CFS_BANDWIDTH": ("n", "y")}
+CPU_SHA256 = "d24892cbbf172753d6c6836511147b958d9bd5184f19c902294628f4e60b5f58"
+
+def inspect_cpu(cfg, baseline, stock=None):
+    return inspect_delta(cfg, baseline, stock, CPU_DELTA, CPU_SHA256,
+                         "droidspaces-cpu-sidecar-experiment")
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("report",type=Path)
@@ -112,9 +119,11 @@ def main():
     mode=p.add_mutually_exclusive_group()
     mode.add_argument("--droidspaces-full",action="store_true")
     mode.add_argument("--droidspaces-network",action="store_true")
+    mode.add_argument("--droidspaces-cpu",action="store_true")
     a=p.parse_args()
     baseline=json.loads((Path(__file__).parent/"abi/pjx110-config-drift.json").read_text())
-    check = inspect_network if a.droidspaces_network else (inspect_full if a.droidspaces_full else inspect)
+    check = (inspect_cpu if a.droidspaces_cpu else inspect_network if a.droidspaces_network
+             else inspect_full if a.droidspaces_full else inspect)
     result=check(parse((a.report/"kernel.config").read_text()),baseline,parse(a.stock.read_text()) if a.stock else None)
     (a.report/"config-drift.json").write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result,indent=2))
