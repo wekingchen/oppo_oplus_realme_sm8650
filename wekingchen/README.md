@@ -21,12 +21,18 @@
 - 日常首选：本机已有符合历史原厂基线的 APatch Root → Kernel Flasher 选择 PJX110-1301-Run31-SingleZIP-v4-PERSONAL.zip → INSTALL PASS 且完整分区哈希正确后正常重启。无需额外镜像、清单或首次登记。已安装 Run31 时只核验、不重复写入。
 - v4 PERSONAL 内含原始 Run31 Image 和本机两份已验收完整分区哈希，使用手机上 APatch 11307 / KP 0.14.0 自动修补与重封装。仅限 PJX110 16.0.5.1301(CN01) A槽；不匹配的原厂boot、生成镜像、OTA或Root环境一律拒绝。不能保证不同配置或重置后的重新修补仍匹配。
 - 自动原厂备份位于 `/data/adb/pjx110-run31-singlezip-v4/original-boot.img`，实机核验与PC原厂APatch恢复镜像一致。手机无法正常启动时仍须独立PC恢复备份；不要删除它。
-- 已验收个人ZIP由用户离线保存，不上传私人分区哈希或个人Root镜像。仓库构建仅提供无私有哈希的 TEMPLATE，不能直接刷入。维护源码见 installer/run31-singlezip-v4.sh。
-- 备用 r4 路线保留：r4 ZIP 本身不含内核，须与 `boot-run31-apatch-envelope-HOLD.img`、`run31-envelope-install-sha256.txt` 同放Download。Release 草稿归档：https://github.com/wekingchen/oppo_oplus_realme_sm8650/releases/tag/untagged-dac77bb309531634786d 。原归档校验清单保持不变。旧零填充r1/r2/r3及SingleZIP v1/v2/v3不再作为当前安装方案。
+- 已验收个人ZIP由用户保存在本地及未发布的LKG Release草稿；禁止公开发布该草稿，禁止将私人分区哈希或个人Root镜像提交Git或上传Actions。仓库构建仅提供无私有哈希的 TEMPLATE，不能直接刷入。维护源码见 installer/run31-singlezip-v4.sh。
+- 备用 r4 路线保留：r4 ZIP 本身不含内核，须与 `boot-run31-apatch-envelope-HOLD.img`、`run31-envelope-install-sha256.txt` 同放Download。Release 草稿归档：https://github.com/wekingchen/oppo_oplus_realme_sm8650/releases/tag/untagged-7b68bc0815fb8d57700a 。原归档校验清单保持不变。旧零填充r1/r2/r3及SingleZIP v1/v2/v3不再作为当前安装方案。
 - 新 OTA 必须重新采集和审核 ABI/配置/镜像结构，不能复用旧固件的 boot 模板或假设原有 LKG 通用。
 - LKG 草稿归档固定原构建及安装器产物，避免 Actions 到期后丢失；不公开私人镜像。普通构建仍输出诊断产物。
 - 如需排查，Windows CMD 使用 adb shell getprop sys.boot_completed、adb shell getprop ro.boot.slot_suffix、adb shell cat /proc/version、adb shell su -c id、adb shell "su -c 'sha256sum /dev/block/by-name/boot_a'"。仅向维护者提交非敏感结果。
 - 已验证内核使用 SLIM，原厂 HMBIRD 源码未完整取得；默认不启用实验性 native DSQ 路由。不得放宽 MODVERSIONS、模块签名或 GKI 保护。
+
+## 后续维护计划（本轮不开发）
+- APatch/KernelPatch升级：区分仅管理器APK升级与内核修补升级；升级前保存已验收boot及恢复镜像，检查官方版本变更及当前Run31兼容性。升级后核对实际内核身份、Root、DroidSpaces及完整分区，必要时独立更新安装基线；不因版本号变化直接放宽v4门禁。
+- ColorOS OTA：重启前在APatch修补非活动槽前保存该槽原始镜像及元数据；APatch安装到未使用槽后重启，确认实际活动槽、OTA、Root。重新采集boot/必要镜像、配置、BTF、ABI、厂商模块及镜像封装证据，确定是否可复用旧内核；不能仅凭uname判断兼容。旧v4禁止跨OTA或槽位使用。
+- 下一阶段拟设计独立一加OTA助手及A/B槽自动识别、版本化本地基线、ABI/KMI差异分析、候选构建及LKG晋升。参考小米17 Pro OTA V2工作流经验，但不直接套用其设备专用逻辑；先只读诊断再受控写入。重大厂商调度/模块/启动链变化仍可能需要人工适配。
+- 当前开发已完成，本阶段冻结Run31和SingleZIP v4，不触发新的内核适配或手机刷写实验。
 
 ## 来源
 - https://github.com/cctv18/oppo_oplus_realme_sm8650/pull/85 @ 84338c35b25d6d4c639d0343f3b6d84a1e20a9a5
