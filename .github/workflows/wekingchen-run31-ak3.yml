@@ -1,15 +1,12 @@
-name: Ace 3 Pro / Run31 完整封装安装候选
+name: Ace 3 Pro / Run31 r4 完整封装安装器
 on:
   workflow_dispatch:
   push:
     branches:
       - 'feat/ace3pro-6.1.157-droidspaces'
     paths:
-      - 'wekingchen/installer/run31-anykernel.sh'
-      - 'wekingchen/installer/run31-preflight.sh'
       - 'wekingchen/installer/run31-envelope-anykernel.sh'
       - 'wekingchen/test_run31_envelope_installer.py'
-      - 'wekingchen/test_run31_installer.py'
       - '.github/workflows/wekingchen-run31-ak3.yml'
 permissions:
   contents: read
@@ -23,10 +20,8 @@ jobs:
           persist-credentials: false
       - name: 验证安装门禁及失败回滚
         run: |
-          bash -n wekingchen/installer/run31-anykernel.sh
-          bash -n wekingchen/installer/run31-preflight.sh
           bash -n wekingchen/installer/run31-envelope-anykernel.sh
-          python3 -m unittest discover -s wekingchen -p 'test_run31*installer.py' -v
+          python3 -m unittest discover -s wekingchen -p 'test_run31_envelope_installer.py' -v
       - uses: actions/checkout@v4
         with:
           repository: osm0sis/AnyKernel3
