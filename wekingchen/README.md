@@ -20,6 +20,8 @@
 ### 维护及安装入口
 - 仅保留 r4 完整封装安装路线；旧 r1/r2/r3 写入方案已撤回，不可使用。原厂 boot_a 恢复备份及已验证私人 APatch 镜像必须由用户本地保存，不上传仓库或 Action。
 - 当前 r4 安装器仅接受本机已验证完整封装及三行本地哈希清单，不能直接刷原始 Image。离线封装工具保留已存在的 AVB 元数据，不声称 OEM 签名认证。
+- r4 ZIP 本身不包含内核。手机 Download 中必须同时存在 `boot-run31-apatch-envelope-HOLD.img` 和 `run31-envelope-install-sha256.txt`，清单依次记录原厂 APatch 恢复镜像、完整封装镜像、紧凑 APatch 镜像的 SHA256；仅在原厂 APatch 内核运行、当前 boot_a 与原厂恢复备份一致、机型/OTA/A槽匹配时使用 Kernel Flasher 选择 ZIP。已经运行 Run31 时无需重刷，安装器会拒绝不匹配的原厂基线。电脑保留三份本地镜像、清单和报告，私人镜像不上传。
+- Release 草稿归档地址：https://github.com/wekingchen/oppo_oplus_realme_sm8650/releases/tag/untagged-4b70549e67a58030c3ba 。直接下载附件的 SHA256 必须与 LKG 清单中 installer.zip_sha256 相同；不把仅含安装脚本的 ZIP 描述为独立内核刷机包。
 - 新 OTA 必须重新采集和审核 ABI/配置/镜像结构，不能复用旧固件的 boot 模板或假设原有 LKG 通用。
 - LKG 草稿归档固定原构建及安装器产物，避免 Actions 到期后丢失；不公开私人镜像。普通构建仍输出诊断产物。
 - 如需排查，Windows CMD 使用 adb shell getprop sys.boot_completed、adb shell getprop ro.boot.slot_suffix、adb shell cat /proc/version、adb shell su -c id、adb shell "su -c 'sha256sum /dev/block/by-name/boot_a'"。仅向维护者提交非敏感结果。
