@@ -68,6 +68,7 @@ for p in fix_oplus_bsp_midas.patch ntsync_base.patch ntsync_compat_android14-6.1
   patch --batch --forward --fuzz=0 -p1 < "$WORK/$p"
 done
 python3 "$ROOT/wekingchen/patches/restore-pjx110-cfs-bandwidth.py" "$PWD"
+python3 "$ROOT/wekingchen/patches/restore-pjx110-pids.py" "$PWD" --inventory "$REPORT/pids-external-inventory.json"
 cfg=arch/arm64/configs/gki_defconfig
 # Archive build has no SCM suffix; preserve the observed stock release identity.
 scripts/config --file "$cfg" --set-str LOCALVERSION "-android14-11-o-g00d81d97d759"
@@ -77,11 +78,11 @@ python3 "$ROOT/wekingchen/tools/audit_module_trust.py" --prepare "$PWD"
 scripts/config --file "$cfg" --set-str SYSTEM_TRUSTED_KEYS "certs/pjx110-stock-module.pem"
 required=(SYSVIPC POSIX_MQUEUE NAMESPACES PID_NS IPC_NS UTS_NS USER_NS DEVTMPFS NET_NS VETH BRIDGE NETFILTER_XT_MATCH_ADDRTYPE NTSYNC MODVERSIONS PROC_FS)
 # Targeted follow-up to the device-tested Run26, with exact config delta auditing.
-required+=(MACVLAN IP6_NF_NAT IP6_NF_TARGET_MASQUERADE CFS_BANDWIDTH)
+required+=(MACVLAN IP6_NF_NAT IP6_NF_TARGET_MASQUERADE CFS_BANDWIDTH CGROUP_PIDS)
 for option in "${required[@]}"; do
   scripts/config --file "$cfg" --enable "$option"
 done
-# CFS private storage experiment; leave PID controller disabled.
+# CFS and PID private storage experiment; preserve original controller IDs.
 # Module trust, existing CRC and layout gates remain unchanged.
 # Unique /proc/version identity for later RAM-boot verification, without changing UTS_RELEASE.
 commit="$(git -C "$ROOT" rev-parse HEAD)"
@@ -98,7 +99,7 @@ for option in "${required[@]}"; do
   grep -qx "CONFIG_$option=y" out/.config || { echo "Missing CONFIG_$option=y"; exit 1; }
 done
 cp out/.config "$REPORT/kernel.config"
-python3 "$ROOT/wekingchen/audit_config_drift.py" "$REPORT" --droidspaces-cpu
+python3 "$ROOT/wekingchen/audit_config_drift.py" "$REPORT" --droidspaces-full
 make -j"$(nproc)" "${make_args[@]}" Image
 symvers=out/vmlinux.symvers
 if [[ ! -s "$symvers" ]]; then symvers=out/Module.symvers; fi
@@ -117,11 +118,11 @@ python3 "$ROOT/wekingchen/tools/temporary_boot_identity.py" manifest \
   --system-map out/System.map
 python3 "$ROOT/wekingchen/audit_abi.py" "$REPORT"
 regression_status=0
-python3 "$ROOT/wekingchen/audit_regression.py" "$REPORT" --droidspaces-network || regression_status=$?
+python3 "$ROOT/wekingchen/audit_regression.py" "$REPORT" --droidspaces-full || regression_status=$?
 layout_status=0
 python3 "$ROOT/wekingchen/audit_layout.py" "$REPORT" || layout_status=$?
 trust_status=0
 python3 "$ROOT/wekingchen/tools/audit_module_trust.py" --report "$REPORT" || trust_status=$?
 printf '%s\n' "common=$COMMON" "vendor=$VENDOR" "upstream=$UPSTREAM" "links=$LINKS" "repository_commit=$(git -C "$ROOT" rev-parse HEAD)" "root=none" "status=diagnostic-not-validated" > "$REPORT/provenance.txt"
-(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json abi-layout.json module-trust.json config-drift.json temporary-boot-identity.json > SHA256SUMS)
+(cd "$REPORT" && sha256sum Image vmlinux.symvers kernel.config kernelrelease.txt abi-targeted.json abi-regression.json abi-layout.json module-trust.json config-drift.json temporary-boot-identity.json pids-external-inventory.json > SHA256SUMS)
 if (( regression_status || layout_status || trust_status )); then exit 1; fi
