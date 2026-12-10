@@ -1,0 +1,122 @@
+"""Exercise the exact installer control flow against regular-file block fixtures.
+No real block device is opened; only fixed paths/lengths are substituted.
+"""
+import hashlib
+import os
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).parent / "installer/run31-anykernel.sh"
+BANNER = b"Linux version 6.1.157-android14-11-o-g00d81d97d759 (ace3pro@ace3pro-4d02162818eb-48477676399-1)"
+STOCK = b"6.1.157-android14-11-o-g00d81d97d759 (build-user@build-host)"
+SIZE = 32768
+IMAGE_SIZE = 8192
+KERNEL_SIZE = 4096
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+class InstallerTests(unittest.TestCase):
+    def fixture(self, root, scenario):
+        old = b"O" * SIZE
+        image = bytearray(IMAGE_SIZE)
+        image[:8] = b"ANDROID!"
+        for offset, value in ((8,KERNEL_SIZE),(12,0),(20,1584),(40,4),(1580,0)):
+            struct.pack_into("<I", image, offset, value)
+        image[4096:4096+len(BANNER)] = BANNER
+        if scenario == "wrong_banner":
+            image[4096:4096+len(BANNER)] = b"X"*len(BANNER)
+        block, inp, manifest = [root/x for x in ("block", "image", "manifest")]
+        block.write_bytes(old)
+        inp.write_bytes(image)
+        old_hash = digest(old)
+        new_hash = digest(image)
+        if scenario == "wrong_old": old_hash = "0"*64
+        if scenario == "wrong_new": new_hash = "0"*64
+        manifest.write_text(old_hash+"\n"+new_hash+"\n")
+        (root/"version").write_bytes(STOCK)
+        (root/"bin").mkdir()
+        (root/"tmp").mkdir()
+        def tool(name, code):
+            p = root/"bin"/name
+            p.write_text("#!/bin/sh\n"+code+"\n")
+            p.chmod(0o755)
+        tool("id", "echo 0")
+        tool("sync", "exit 0")
+        tool("blockdev", "echo "+str(SIZE))
+        slot = "_b" if scenario == "wrong_slot" else "_a"
+        ota = "wrong" if scenario == "wrong_ota" else "PJX110_11.F.18_2180_202610152246"
+        tool("getprop", f"""case "$1" in
+sys.boot_completed) echo 1;;
+ro.product.model) echo PJX110;;
+ro.build.version.ota) echo {ota};;
+ro.boot.slot_suffix) echo {slot};;
+ro.boot.vbmeta.device_state) echo unlocked;;
+esac""")
+        if scenario == "write_failure":
+            tool("dd", f"""for a in "$@"; do
+if [ "$a" = "of={block}" ] && [ ! -f "{root}/failed" ]; then
+    touch "{root}/failed"
+    printf 'partial' > "{block}"
+    exit 1
+fi
+done
+exec /bin/dd "$@" """)
+        if scenario == "readback_failure":
+            tool("dd", f"""for a in "$@"; do
+if [ "$a" = "of={block}" ] && [ ! -f "{root}/failed" ]; then
+    touch "{root}/failed"
+    printf 'corrupt' > "{block}"
+    exit 0
+fi
+done
+exec /bin/dd "$@" """)
+        s = SCRIPT.read_text()
+        substitutions = {
+            "BLOCK=/dev/block/by-name/boot_a": f"BLOCK={block}",
+            "INPUT=/data/media/0/Download/boot-run31-apatch.img": f"INPUT={inp}",
+            "MANIFEST=/data/media/0/Download/run31-install-sha256.txt": f"MANIFEST={manifest}",
+            "SIZE=201326592": f"SIZE={SIZE}",
+            "IMAGE_SIZE=36483072": f"IMAGE_SIZE={IMAGE_SIZE}",
+            "KERNEL_SIZE=36475488": f"KERNEL_SIZE={KERNEL_SIZE}",
+            " /proc/version": f" {root}/version",
+            '[ -b "$BLOCK" ]': '[ -f "$BLOCK" ]',
+            "/data/local/tmp/pjx110-run31.XXXXXX": f"{root}/tmp/pjx110-run31.XXXXXX"
+        }
+        for a,b in substitutions.items():
+            self.assertEqual(s.count(a),1)
+            s=s.replace(a,b)
+        self.assertNotIn("/dev/block/",s)
+        p=root/"install.sh"
+        p.write_text(s)
+        env=dict(os.environ, PATH=str(root/"bin")+":"+os.environ["PATH"])
+        result=subprocess.run(["/bin/sh",str(p)],env=env,capture_output=True,text=True,timeout=20)
+        return result,block.read_bytes(),old,bytes(image)+bytes(SIZE-IMAGE_SIZE),list((root/"tmp").iterdir())
+    def test_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r,actual,old,new,remaining=self.fixture(Path(tmp),"success")
+            self.assertEqual(r.returncode,0,r.stderr)
+            self.assertEqual(actual,new)
+            self.assertIn("INSTALL PASS",r.stderr)
+            self.assertFalse(remaining)
+    def test_preflight_refusals(self):
+        for scenario in ("wrong_old","wrong_new","wrong_banner","wrong_slot","wrong_ota"):
+            with self.subTest(scenario=scenario),tempfile.TemporaryDirectory() as tmp:
+                r,actual,old,new,remaining=self.fixture(Path(tmp),scenario)
+                self.assertNotEqual(r.returncode,0,r.stderr)
+                self.assertEqual(actual,old)
+                self.assertNotIn("Preflight PASS",r.stderr)
+                self.assertFalse(remaining)
+    def test_write_and_readback_failure_rollback(self):
+        for scenario in ("write_failure","readback_failure"):
+            with self.subTest(scenario=scenario),tempfile.TemporaryDirectory() as tmp:
+                r,actual,old,new,remaining=self.fixture(Path(tmp),scenario)
+                self.assertNotEqual(r.returncode,0,r.stderr)
+                self.assertEqual(actual,old)
+                self.assertIn("restored and verified",r.stderr)
+                self.assertFalse(remaining)
+
+if __name__ == "__main__":
+    unittest.main()
