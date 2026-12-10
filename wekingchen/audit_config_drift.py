@@ -47,13 +47,61 @@ def inspect(cfg,baseline,stock=None):
         if keys!=expected: result["config_drift_gate"]="BLOCKED"
     return result
 
+
+# Exact delta from the device-confirmed Run26 config. New visible but disabled
+# options are also accounted for; no silent fingerprint rebaseline.
+FULL_DELTA = {
+    "CONFIG_MACVLAN": ("n", "y"),
+    "CONFIG_IP6_NF_NAT": ("n", "y"),
+    "CONFIG_IP6_NF_TARGET_MASQUERADE": (None, "y"),
+    "CONFIG_CFS_BANDWIDTH": ("n", "y"),
+    "CONFIG_CGROUP_PIDS": ("n", "y"),
+    "CONFIG_MACVTAP": (None, "n"),
+    "CONFIG_IP6_NF_TARGET_NPT": (None, "n"),
+}
+FULL_SHA256 = "0e09c1f2b64afa502a1801e81e682ecac0d9cd154ac6fa74e12692e58471fd09"
+
+def inspect_full(cfg, baseline, stock=None):
+    original = dict(cfg)
+    errors = []
+    for key, (before, after) in FULL_DELTA.items():
+        actual = cfg.get(key)
+        if actual != after:
+            errors.append({"key": key, "expected": after, "actual": actual})
+        if before is None:
+            original.pop(key, None)
+        else:
+            original[key] = before
+    result = inspect(original, baseline, stock)
+    reconstructed = result["observed_sha256"]
+    ok = (result["config_drift_gate"] == "PASS" and not errors
+          and fingerprint(cfg) == FULL_SHA256
+          and len(cfg) == baseline["candidate_config_entries"] + 3)
+    result.update({
+        "config_drift_gate": "PASS" if ok else "BLOCKED",
+        "profile": "droidspaces-full-experiment",
+        "observed_sha256": fingerprint(cfg),
+        "expected_sha256": FULL_SHA256,
+        "entries": len(cfg),
+        "reconstructed_run26_sha256": reconstructed,
+        "planned_delta": [{"key": k, "before": b, "after": a}
+                          for k, (b, a) in FULL_DELTA.items()],
+        "delta_errors": errors,
+        "stock_scheduler_gate": "BLOCKED",
+        "temporary_boot_allowed": False,
+        "flash_allowed": False,
+    })
+    return result
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("report",type=Path)
     p.add_argument("--stock",type=Path,help="optional decompressed original config")
+    p.add_argument("--droidspaces-full",action="store_true")
     a=p.parse_args()
     baseline=json.loads((Path(__file__).parent/"abi/pjx110-config-drift.json").read_text())
-    result=inspect(parse((a.report/"kernel.config").read_text()),baseline,parse(a.stock.read_text()) if a.stock else None)
+    check = inspect_full if a.droidspaces_full else inspect
+    result=check(parse((a.report/"kernel.config").read_text()),baseline,parse(a.stock.read_text()) if a.stock else None)
     (a.report/"config-drift.json").write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result,indent=2))
     return int(result["config_drift_gate"]!="PASS")
