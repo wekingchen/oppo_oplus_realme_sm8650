@@ -1,5 +1,6 @@
 import unittest
-from audit_config_drift import parse, fingerprint, inspect
+from unittest.mock import patch
+from audit_config_drift import parse, fingerprint, inspect, inspect_full, FULL_DELTA
 
 class ConfigDriftTests(unittest.TestCase):
     def test_normalized_and_strict(self):
@@ -41,3 +42,28 @@ class ConfigDriftTests(unittest.TestCase):
                      "# CONFIG_BadName is not unset","CONFIG_MissingEquals"]:
             with self.subTest(line=line),self.assertRaises(ValueError):
                 parse("CONFIG_A=y\n"+line)
+
+    def test_full_profile_strict_delta(self):
+        base_config = {"CONFIG_MODVERSIONS":"y","CONFIG_SLIM_SCHED":"y"}
+        for k,(before,after) in FULL_DELTA.items():
+            if before is not None:
+                base_config[k] = before
+        full = dict(base_config)
+        for k,(before,after) in FULL_DELTA.items():
+            full[k] = after
+        baseline = {"candidate_normalized_sha256": fingerprint(base_config),
+                    "candidate_config_entries":len(base_config),"categories":{}}
+        with patch("audit_config_drift.FULL_SHA256",fingerprint(full)):
+            report = inspect_full(full,baseline)
+            self.assertEqual(report["config_drift_gate"],"PASS")
+            self.assertFalse(report["temporary_boot_allowed"])
+            self.assertFalse(report["flash_allowed"])
+            self.assertEqual(report["stock_scheduler_gate"],"BLOCKED")
+            for key in full:
+                modified = dict(full)
+                modified[key] = "m"
+                self.assertEqual(inspect_full(modified,baseline)["config_drift_gate"],"BLOCKED")
+                del modified[key]
+                self.assertEqual(inspect_full(modified,baseline)["config_drift_gate"],"BLOCKED")
+            self.assertEqual(inspect_full(dict(full,CONFIG_UNPLANNED="y"),baseline)["config_drift_gate"],"BLOCKED")
+        self.assertEqual(inspect_full(full,baseline)["config_drift_gate"],"BLOCKED")
