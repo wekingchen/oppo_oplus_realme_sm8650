@@ -1,13 +1,12 @@
-name: Ace 3 Pro / 单 ZIP v2 受控安装候选
+name: Ace 3 Pro / 单 ZIP v4 离线模板（不可直接刷入）
 on:
   push:
     branches:
+      - dev
       - 'feat/ace3pro-single-zip'
     paths:
-      - 'wekingchen/installer/run31-singlezip-install.sh'
-      - 'wekingchen/installer/run31-singlezip-verify.sh'
-      - 'wekingchen/test_run31_singlezip.py'
-      - 'wekingchen/test_run31_singlezip_install.py'
+      - 'wekingchen/installer/run31-singlezip-v4.sh'
+      - 'wekingchen/test_run31_singlezip_v4.py'
       - '.github/workflows/wekingchen-run31-singlezip.yml'
 permissions:
   contents: read
@@ -20,11 +19,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: 只读门禁和失败场景
+      - name: v4 门禁和失败场景
         run: |
-          bash -n wekingchen/installer/run31-singlezip-verify.sh
-          bash -n wekingchen/installer/run31-singlezip-install.sh
-          python3 -m unittest discover -s wekingchen -p 'test_run31_singlezip*.py' -v
+          bash -n wekingchen/installer/run31-singlezip-v4.sh
+          python3 -m unittest discover -s wekingchen -p 'test_run31_singlezip_v4.py' -v
       - uses: actions/checkout@v4
         with:
           repository: osm0sis/AnyKernel3
@@ -54,33 +52,34 @@ jobs:
           PY
           test "$(git -C _ak3 rev-parse HEAD)" = 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
           cp -a _ak3/META-INF _ak3/tools _ak3/LICENSE _package/
-          cp wekingchen/installer/run31-singlezip-install.sh _package/anykernel.sh
+          cp wekingchen/installer/run31-singlezip-v4.sh _package/anykernel.sh
           chmod 755 _package/anykernel.sh _package/META-INF/com/google/android/update-binary
-          printf '%s\n' 'PJX110 / Run31 SingleZIP v2' 'Existing LKG: verify only. Stock: install only with local proof.' > _package/banner
-          (cd _package && zip -qr ../out/PJX110-1301-Run31-SingleZIP-v2.zip .)
+          printf '%s\n' 'PJX110 / Run31 SingleZIP v4 TEMPLATE - NOT FLASHABLE' 'No device-specific validated boot pins are included.' > _package/banner
+          (cd _package && zip -qr ../out/PJX110-1301-Run31-SingleZIP-v4-TEMPLATE-NOT-FLASHABLE.zip .)
           python3 - <<'PY'
           import hashlib,zipfile
           from pathlib import Path
-          p=Path('out/PJX110-1301-Run31-SingleZIP-v2.zip')
+          p=Path('out/PJX110-1301-Run31-SingleZIP-v4-TEMPLATE-NOT-FLASHABLE.zip')
           with zipfile.ZipFile(p) as z:
               assert z.testzip() is None
               s=z.read('anykernel.sh')
-              assert s==Path('wekingchen/installer/run31-singlezip-install.sh').read_bytes()
+              assert s==Path('wekingchen/installer/run31-singlezip-v4.sh').read_bytes()
               assert s.count(b'of="$BLOCK"')==2
-              assert b'cmp -s proof "$STATE/lkg-proof"' in s
-              assert b'Original APatch authentication or extras differ' in s
+              assert b'[ "$NEW_HASH" = "$NEW_PIN" ]' in s
+              assert b'[ "$BEFORE" = "$OLD_PIN" ]' in s
+              assert 'local-validated-boot.sha256' not in z.namelist()
+              assert b'Missing device-specific validated boot pins' in s
               assert b'NO-OP PASS' in s
               assert b'ROLLBACK PASS' in s
-              assert b'REPRODUCTION PASS' in s
               assert hashlib.sha256(z.read('run31-Image')).hexdigest()=='a7aaacb39f6111884ea4183c6a3d9aebcc440c6093a7fc433037dedd6a2065e9'
               assert not any(n.lower().endswith(('.img','.ko','.apk')) for n in z.namelist())
-          print('PASS exact Run31 payload and controlled installer ZIP')
+          print('PASS exact Run31 payload and deliberately unprovisioned v4 template')
           PY
           (cd out && sha256sum *.zip > SHA256SUMS)
           cat out/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: PJX110-1301-Run31-SingleZIP-v2
+          name: PJX110-1301-Run31-SingleZIP-v4-TEMPLATE-NOT-FLASHABLE
           path: out/
           if-no-files-found: error
           retention-days: 30
