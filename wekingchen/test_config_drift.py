@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from audit_config_drift import parse, fingerprint, inspect, inspect_full, FULL_DELTA, inspect_network, NETWORK_DELTA
+from audit_config_drift import parse, fingerprint, inspect, inspect_full, FULL_DELTA, inspect_network, NETWORK_DELTA, inspect_cpu, CPU_DELTA
 
 class ConfigDriftTests(unittest.TestCase):
     def test_normalized_and_strict(self):
@@ -107,3 +107,24 @@ class ConfigDriftTests(unittest.TestCase):
                         good.replace("EXPORT_SYMBOL_GPL\n","EXPORT_SYMBOL_GPL\tOTHER\n")):
                 p.write_text(bad)
                 self.assertEqual(inspect_exports(p,baseline)["regression_gate"],"BLOCKED")
+
+    def test_cpu_profile_isolated_from_pid_and_other_drift(self):
+        base = {"CONFIG_MODVERSIONS":"y","CONFIG_CGROUP_PIDS":"n","CONFIG_HMBIRD_SCHED":"n"}
+        for k,(before,after) in CPU_DELTA.items():
+            if before is not None:
+                base[k] = before
+        cpu = dict(base)
+        for k,(before,after) in CPU_DELTA.items():
+            cpu[k] = after
+        baseline = {"candidate_normalized_sha256":fingerprint(base),
+                    "candidate_config_entries":len(base),"categories":{}}
+        with patch("audit_config_drift.CPU_SHA256",fingerprint(cpu)):
+            report = inspect_cpu(cpu,baseline)
+            self.assertEqual(report["config_drift_gate"],"PASS")
+            self.assertFalse(report["temporary_boot_allowed"])
+            self.assertFalse(report["flash_allowed"])
+            for k in cpu:
+                bad=dict(cpu)
+                bad[k]="n" if cpu[k]=="y" else "y"
+                self.assertEqual(inspect_cpu(bad,baseline)["config_drift_gate"],"BLOCKED")
+            self.assertEqual(inspect_cpu(dict(cpu,CONFIG_UNPLANNED="y"),baseline)["config_drift_gate"],"BLOCKED")
