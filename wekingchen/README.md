@@ -22,7 +22,7 @@
 - v4 PERSONAL 内含原始 Run31 Image 和本机两份已验收完整分区哈希，使用手机上 APatch 11307 / KP 0.14.0 自动修补与重封装。仅限 PJX110 16.0.5.1301(CN01) A槽；不匹配的原厂boot、生成镜像、OTA或Root环境一律拒绝。不能保证不同配置或重置后的重新修补仍匹配。
 - 自动原厂备份位于 `/data/adb/pjx110-run31-singlezip-v4/original-boot.img`，实机核验与PC原厂APatch恢复镜像一致。手机无法正常启动时仍须独立PC恢复备份；不要删除它。
 - 已验收个人ZIP由用户离线保存，不上传私人分区哈希或个人Root镜像。仓库构建仅提供无私有哈希的 TEMPLATE，不能直接刷入。维护源码见 installer/run31-singlezip-v4.sh。
-- 备用 r4 路线保留：r4 ZIP 本身不含内核，须与 `boot-run31-apatch-envelope-HOLD.img`、`run31-envelope-install-sha256.txt` 同放Download。Release 草稿归档：https://github.com/wekingchen/oppo_oplus_realme_sm8650/releases/tag/untagged-4b70549e67a58030c3ba 。原归档校验清单保持不变。旧零填充r1/r2/r3及SingleZIP v1/v2/v3不再作为当前安装方案。
+- 备用 r4 路线保留：r4 ZIP 本身不含内核，须与 `boot-run31-apatch-envelope-HOLD.img`、`run31-envelope-install-sha256.txt` 同放Download。Release 草稿归档：https://github.com/wekingchen/oppo_oplus_realme_sm8650/releases/tag/untagged-dac77bb309531634786d 。原归档校验清单保持不变。旧零填充r1/r2/r3及SingleZIP v1/v2/v3不再作为当前安装方案。
 - 新 OTA 必须重新采集和审核 ABI/配置/镜像结构，不能复用旧固件的 boot 模板或假设原有 LKG 通用。
 - LKG 草稿归档固定原构建及安装器产物，避免 Actions 到期后丢失；不公开私人镜像。普通构建仍输出诊断产物。
 - 如需排查，Windows CMD 使用 adb shell getprop sys.boot_completed、adb shell getprop ro.boot.slot_suffix、adb shell cat /proc/version、adb shell su -c id、adb shell "su -c 'sha256sum /dev/block/by-name/boot_a'"。仅向维护者提交非敏感结果。
