@@ -1,0 +1,60 @@
+name: Ace 3 Pro / Run31 APatch 专用安装包
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/ace3pro-6.1.157-droidspaces'
+    paths:
+      - 'wekingchen/installer/run31-anykernel.sh'
+      - 'wekingchen/test_run31_installer.py'
+      - '.github/workflows/wekingchen-run31-ak3.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 验证安装门禁及失败回滚
+        run: |
+          bash -n wekingchen/installer/run31-anykernel.sh
+          python3 -m unittest discover -s wekingchen -p 'test_run31_installer.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: osm0sis/AnyKernel3
+          ref: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+          path: _ak3
+          persist-credentials: false
+      - name: 打包独立安装器（不包含私人Root镜像）
+        run: |
+          set -Eeuo pipefail
+          test "$(git -C _ak3 rev-parse HEAD)" = 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+          mkdir -p _package out
+          cp -a _ak3/META-INF _ak3/tools _ak3/LICENSE _package/
+          cp wekingchen/installer/run31-anykernel.sh _package/anykernel.sh
+          chmod 755 _package/anykernel.sh _package/META-INF/com/google/android/update-binary
+          printf '%s\n' 'PJX110 / ColorOS 16.0.5.1301 / Run31' 'Local APatch-patched boot image required.' > _package/banner
+          (cd _package && zip -qr ../out/PJX110-1301-Run31-APatch-AnyKernel3.zip .)
+          unzip -t out/PJX110-1301-Run31-APatch-AnyKernel3.zip
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          with ZipFile('out/PJX110-1301-Run31-APatch-AnyKernel3.zip') as z:
+              assert z.testzip() is None
+              assert z.read('anykernel.sh') == Path('wekingchen/installer/run31-anykernel.sh').read_bytes()
+              assert 'META-INF/com/google/android/update-binary' in z.namelist()
+              assert 'META-INF/com/google/android/updater-script' in z.namelist()
+              assert 'LICENSE' in z.namelist()
+              assert not any(n.endswith(('.img','.ko')) for n in z.namelist())
+          PY
+          (cd out && sha256sum *.zip > SHA256SUMS)
+          cat out/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PJX110-1301-Run31-APatch-AnyKernel3
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
