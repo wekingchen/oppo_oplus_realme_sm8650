@@ -56,12 +56,12 @@ esac''')
         self.tool("blockdev",f"echo {TOTAL}")
         self.tool("dumpsys","echo '    versionCode=11307 minSdk=26'")
         self.tool("pm",f"echo 'package:{r}/base.apk'")
-        self.tool("dd",'''if [ "$1" = if=new-boot.img ] && [ -f "$FIXTURE/write-fail" ]; then
+        self.tool("dd",'''if [ "$1" = if=new-boot.img ] && [ "$2" = "of=$FIXTURE/block" ] && [ -f "$FIXTURE/write-fail" ]; then
     # Simulate a partial write then a failure.
     printf 'bad' > "$FIXTURE/block"
     exit 1
 fi
-if [ "$1" = if=new-boot.img ] && [ -f "$FIXTURE/readback-fail" ]; then
+if [ "$1" = if=new-boot.img ] && [ "$2" = "of=$FIXTURE/block" ] && [ -f "$FIXTURE/readback-fail" ]; then
     printf 'bad' > "$FIXTURE/block"
     exit 0
 fi
