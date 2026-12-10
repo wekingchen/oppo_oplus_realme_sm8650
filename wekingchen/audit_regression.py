@@ -61,13 +61,30 @@ def network_baseline(baseline):
             "planned_expected_metadata": {n: ["vmlinux", "EXPORT_SYMBOL_GPL"]
                                           for n in NETWORK_EXPORTS}}
 
+# Real CRCs observed for the two PID static keys in failed full-feature Run27.
+# Their introduction is deliberate; no existing export is excluded.
+PID_EXPORTS = {"pids_cgrp_subsys_enabled_key": "0xe60a5e8d",
+               "pids_cgrp_subsys_on_dfl_key": "0x70c2c7ea"}
+
+def full_baseline(baseline):
+    base = network_baseline(baseline)
+    base["planned_new_exports"] += list(PID_EXPORTS)
+    base["planned_expected_crcs"] = dict(PID_EXPORTS)
+    base["planned_expected_metadata"].update(
+        {n: ["vmlinux", "EXPORT_SYMBOL_GPL"] for n in PID_EXPORTS})
+    return base
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("report", type=Path)
-    p.add_argument("--droidspaces-network", action="store_true")
+    mode=p.add_mutually_exclusive_group()
+    mode.add_argument("--droidspaces-network", action="store_true")
+    mode.add_argument("--droidspaces-full", action="store_true")
     args = p.parse_args()
     baseline = json.loads((Path(__file__).parent / "abi/current-regression.json").read_text())
-    if args.droidspaces_network:
+    if args.droidspaces_full:
+        baseline = full_baseline(baseline)
+    elif args.droidspaces_network:
         baseline = network_baseline(baseline)
     result = inspect(args.report / "vmlinux.symvers", baseline)
     payload = json.dumps(result, indent=2)
