@@ -2,7 +2,7 @@
 # PJX110 Run31, private on-device APatch image installer for Kernel Flasher.
 # SPDX-License-Identifier: GPL-2.0-only
 properties() { '
-kernel.string=Ace 3 Pro 1301 / Run31 APatch installer r2
+kernel.string=Ace 3 Pro 1301 / Run31 APatch installer r3
 do.devicecheck=0
 do.modules=0
 do.systemless=0
@@ -30,7 +30,7 @@ info() {
     printf '%s\n' "$*" >&2
     case "${OUTFD:-}" in
         ''|*[!0-9]*) ;;
-        *) printf 'ui_print %s\nui_print\n' "$*" >> "/proc/self/fd/$OUTFD" 2>/dev/null || : ;;
+        *) printf 'ui_print %s\n' "$*" >> "/proc/self/fd/$OUTFD" 2>/dev/null || : ;;
     esac
 }
 fail() { info "ERROR: $*"; exit 1; }
