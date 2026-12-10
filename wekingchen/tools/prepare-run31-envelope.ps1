@@ -46,8 +46,8 @@ function New-Run31Envelope([string]$StockPath,[string]$CandidatePath,[string]$Ou
     Assert-Layout ($null -eq $Evidence.run31_apatch.avb_footer) 'Expected compact Run31 input without footer'
     $stockFile=Get-Item -LiteralPath $StockPath; $candidateFile=Get-Item -LiteralPath $CandidatePath
     Assert-Layout ($stockFile.Length -eq $total -and $candidateFile.Length -eq $newEnd) 'Unexpected file length'
-    $target=[IO.Path]::GetFullPath((Join-Path (Get-Location).Path $OutputPath))
     if ([IO.Path]::IsPathRooted($OutputPath)) { $target=[IO.Path]::GetFullPath($OutputPath) }
+    else { $target=[IO.Path]::GetFullPath((Join-Path (Get-Location).Path $OutputPath)) }
     Assert-Layout (-not (Test-Path -LiteralPath $target)) 'Output already exists; refusing overwrite'
     [byte[]]$old=[IO.File]::ReadAllBytes($stockFile.FullName)
     [byte[]]$new=[IO.File]::ReadAllBytes($candidateFile.FullName)
@@ -58,7 +58,7 @@ function New-Run31Envelope([string]$StockPath,[string]$CandidatePath,[string]$Ou
     Check-BootHeader $new 36475488
     Assert-Layout ((Hash-Range $old 4096 36205152) -ceq $Evidence.stock_apatch.kernel_sha256) 'Stock kernel hash mismatch'
     Assert-Layout ((Hash-Range $new 4096 36475488) -ceq $Evidence.run31_apatch.kernel_sha256) 'Run31 kernel hash mismatch'
-    Assert-Layout ([Text.Encoding]::ASCII.GetString($old,$footerOffset,12) -ceq ("AVBf"+[char]0+[char]0+[char]0+[char]1+[char]0+[char]0+[char]0+[char]0)) 'Unexpected AVB footer version'
+    Assert-Layout ([BitConverter]::ToString($old,$footerOffset,12) -ceq '41-56-42-66-00-00-00-01-00-00-00-00') 'Unexpected AVB footer version'
     Assert-Layout ((U64-BE $old ($footerOffset+12)) -eq $oldEnd -and (U64-BE $old ($footerOffset+20)) -eq $oldEnd -and (U64-BE $old ($footerOffset+28)) -eq $metaSize) 'Unexpected original footer boundaries'
     Assert-Layout ([Text.Encoding]::ASCII.GetString($old,$oldEnd,4) -ceq 'AVB0') 'Missing existing VBMeta header'
     Assert-Layout ((Hash-Range $old $oldEnd $metaSize) -ceq $ExpectedMetadataSha) 'Existing metadata bytes differ'
