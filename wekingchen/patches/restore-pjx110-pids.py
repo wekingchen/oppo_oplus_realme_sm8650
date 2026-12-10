@@ -98,9 +98,11 @@ static inline struct css_set *pjx110_node_cset(struct list_head *node, int id)
 #define PJX_CSET_NODE(cset, id) (*pjx110_cset_node((cset), (id)))
 #define PJX_CGRP_HEAD(cgrp, id) (*pjx110_cgrp_head((cgrp), (id)))
 
-static inline size_t pjx110_cgrp_alloc_size(struct cgroup *cgrp, int level)
+static inline size_t pjx110_cgrp_alloc_size(int level)
 {
-	return size_add(struct_size(cgrp, ancestors, level + 1),
+	/* Size depends only on the type and ancestor count, not an object
+	 * which has yet to be allocated. Preserve overflow-safe sizing. */
+	return size_add(struct_size((struct cgroup *)NULL, ancestors, (size_t)level + 1),
 			sizeof(struct pjx110_cgrp_pids));
 }
 
@@ -210,7 +212,7 @@ def transform(files):
               "pjx110_node_cset(l, it->ss->id)")
     # Dynamic children: set identity before any housekeeping tail access.
     core=once(core,"cgrp = kzalloc(struct_size(cgrp, ancestors, (level + 1)), GFP_KERNEL);",
-              "cgrp = kzalloc(pjx110_cgrp_alloc_size(cgrp, level), GFP_KERNEL);")
+              "cgrp = kzalloc(pjx110_cgrp_alloc_size(level), GFP_KERNEL);")
     core=once(core,"if (!cgrp)\n\t\treturn ERR_PTR(-ENOMEM);\n\n\tret = percpu_ref_init",
               "if (!cgrp)\n\t\treturn ERR_PTR(-ENOMEM);\n"
               "\tcgrp->root = root;\n\tcgrp->level = level;\n\n\tret = percpu_ref_init")
