@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from audit_config_drift import parse, fingerprint, inspect, inspect_full, FULL_DELTA
+from audit_config_drift import parse, fingerprint, inspect, inspect_full, FULL_DELTA, inspect_network, NETWORK_DELTA
 
 class ConfigDriftTests(unittest.TestCase):
     def test_normalized_and_strict(self):
@@ -67,3 +67,43 @@ class ConfigDriftTests(unittest.TestCase):
                 self.assertEqual(inspect_full(modified,baseline)["config_drift_gate"],"BLOCKED")
             self.assertEqual(inspect_full(dict(full,CONFIG_UNPLANNED="y"),baseline)["config_drift_gate"],"BLOCKED")
         self.assertEqual(inspect_full(full,baseline)["config_drift_gate"],"BLOCKED")
+
+    def test_network_profile_excludes_resource_controller_drift(self):
+        base = {"CONFIG_MODVERSIONS":"y","CONFIG_CFS_BANDWIDTH":"n","CONFIG_CGROUP_PIDS":"n"}
+        for k,(before,after) in NETWORK_DELTA.items():
+            if before is not None:
+                base[k] = before
+        net = dict(base)
+        for k,(before,after) in NETWORK_DELTA.items():
+            net[k] = after
+        baseline = {"candidate_normalized_sha256":fingerprint(base),
+                    "candidate_config_entries":len(base),"categories":{}}
+        with patch("audit_config_drift.NETWORK_SHA256",fingerprint(net)):
+            self.assertEqual(inspect_network(net,baseline)["config_drift_gate"],"PASS")
+            for k in ("CONFIG_CFS_BANDWIDTH","CONFIG_CGROUP_PIDS","CONFIG_MODVERSIONS"):
+                bad = dict(net)
+                bad[k] = "y" if net[k]=="n" else "n"
+                self.assertEqual(inspect_network(bad,baseline)["config_drift_gate"],"BLOCKED")
+
+    def test_network_exports_exact_metadata_and_existing_crc(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        from audit_regression import inspect as inspect_exports, network_baseline, NETWORK_EXPORTS
+        old = "0x00000001\tbase\tvmlinux\tEXPORT_SYMBOL\n"
+        baseline = network_baseline({"reference_run":1,"reference_count":1,
+                    "reference_sha256":hashlib.sha256(old.encode()).hexdigest(),
+                    "planned_new_exports":[],"planned_expected_crcs":{}})
+        additions = ["0x00000002\t"+n+"\tvmlinux\tEXPORT_SYMBOL_GPL\n" for n in NETWORK_EXPORTS]
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/"symvers"
+            good = old+"".join(additions)
+            p.write_text(good)
+            self.assertEqual(inspect_exports(p,baseline)["regression_gate"],"PASS")
+            for bad in (good.replace("0x00000001","0x00000003"),
+                        good+ "0x00000003\tunknown\tvmlinux\tEXPORT_SYMBOL\n",
+                        old+"".join(additions[:-1]),
+                        good.replace("EXPORT_SYMBOL_GPL","EXPORT_SYMBOL"),
+                        good.replace("EXPORT_SYMBOL_GPL\n","EXPORT_SYMBOL_GPL\tOTHER\n")):
+                p.write_text(bad)
+                self.assertEqual(inspect_exports(p,baseline)["regression_gate"],"BLOCKED")
